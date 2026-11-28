@@ -85,7 +85,7 @@ and return today; the JSON envelope is §2 and errors are §4.
 
 | Method & path | Auth | Request body | Success |
 |---|---|---|---|
-| `POST /api/v1/auth/otp/request` | none | `{ phone, locale? }` | `202 { data: { phone, expiresAt, resendAfter, isNewAccount } }` |
+| `POST /api/v1/auth/otp/request` | none | `{ phone, locale? }` | `202 { data: { phone, expiresAt, resendAfter } }` — identical for unknown, existing, suspended and deletion-pending numbers |
 | `POST /api/v1/auth/otp/verify` | none | `{ phone, code, locale? }` | `200 { data: { user, session: { expiresAt }, isNewAccount } }` + session cookie |
 | `POST /api/v1/auth/password` | none | `{ phone, password }` | `200 { data: { user, session: { expiresAt }, isNewAccount: false } }` + session cookie |
 | `GET /api/v1/auth/session` | optional | — | `200 { data: { authenticated: false } }` or `{ authenticated: true, user }` |

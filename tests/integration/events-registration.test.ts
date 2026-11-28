@@ -319,4 +319,41 @@ describe('event registration, capacity and privacy', () => {
     expect(read.status).toBe(200)
     expect(read.body.data.updated).toBeGreaterThanOrEqual(1)
   })
+
+  it('releases future seats and notifies the organizer when the attendee deletes their account', async () => {
+    const event = await publishedEvent({ capacity: 3 })
+    const occurrenceId = event.occurrences[0]!.id
+    expect((await register(harness, attendee, occurrenceId)).status).toBe(201)
+
+    const password = await harness.call('POST', '/api/v1/me/password', {
+      cookie: attendee.cookie,
+      body: { password: 'correct horse battery' },
+    })
+    expect(password.status).toBe(200)
+
+    const deleted = await harness.call<{ data: { status: string } }>('DELETE', '/api/v1/me/account', {
+      cookie: attendee.cookie,
+      body: { confirmation: 'delete', password: 'correct horse battery' },
+    })
+    expect(deleted.status).toBe(200)
+    expect(deleted.body.data.status).toBe('deletion_pending')
+
+    const registration = await harness.db.execute<{ status: string; cancelled_at: string | null }>(sql`
+      select status, cancelled_at from event_registrations
+       where occurrence_id = ${occurrenceId} and user_id = ${attendee.userId}
+    `)
+    expect(registration.rows[0]?.status).toBe('cancelled_by_event')
+    expect(registration.rows[0]?.cancelled_at).not.toBeNull()
+
+    const occurrence = await harness.db.execute<{ registered_count: number }>(sql`
+      select registered_count from event_occurrences where id = ${occurrenceId}
+    `)
+    expect(occurrence.rows[0]?.registered_count).toBe(0)
+
+    const notices = await harness.db.execute<{ count: number }>(sql`
+      select count(*)::int as count from notifications
+       where user_id = ${organizer.userId} and type = 'registration.attendee_cancelled'
+    `)
+    expect(notices.rows[0]?.count).toBe(1)
+  })
 })

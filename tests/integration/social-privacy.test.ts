@@ -6,6 +6,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { createHarness, type Harness } from './support/auth-harness'
+import { createEvent, publishEvent, register } from './support/events-harness'
+import { hasSharedContext } from '../../server/services/messaging/messages'
 import { activateOrganizer, signIn, type Session } from './support/events-harness'
 import { createCommunity, joinCommunity, publishCommunity } from './support/community-harness'
 import { startTestDatabaseServer, type TestDatabaseServer } from '../support/pg-server'
@@ -79,6 +81,27 @@ describe('blocking, messaging and reports', () => {
       body: { userId: target },
     })
   }
+
+  it('stops treating a finished or cancelled occurrence as shared context', async () => {
+    const event = await createEvent(harness, a, { capacity: 10 })
+    const published = await publishEvent(harness, a, event.id)
+    const occurrenceId = published.occurrences[0]!.id
+    expect((await register(harness, b, occurrenceId)).status).toBe(201)
+    expect((await register(harness, c, occurrenceId)).status).toBe(201)
+    expect(await hasSharedContext(harness.db, b.userId, c.userId)).toBe(true)
+
+    await harness.db.execute(sql`
+      update event_occurrences set starts_at = now() - interval '1 hour', ends_at = now() - interval '30 minutes'
+       where id = ${occurrenceId}
+    `)
+    expect(await hasSharedContext(harness.db, b.userId, c.userId)).toBe(false)
+
+    await harness.db.execute(sql`
+      update event_occurrences set starts_at = now() + interval '1 day', ends_at = now() + interval '1 day 1 hour',
+        status = 'cancelled' where id = ${occurrenceId}
+    `)
+    expect(await hasSharedContext(harness.db, b.userId, c.userId)).toBe(false)
+  })
 
   it('requires shared context to start a DM and keeps conversations participant-only', async () => {
     const noContext = await startConversation(c, a.userId)

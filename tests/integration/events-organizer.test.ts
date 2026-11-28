@@ -228,6 +228,26 @@ describe('event discovery, updates and recurring series', () => {
     )
   })
 
+  it('rejects a plain-http join link', async () => {
+    const response = await harness.call<ErrorBody>('POST', '/api/v1/me/organizer/events', {
+      cookie: organizer.cookie,
+      body: {
+        title: 'رویداد آنلاین ناامن',
+        description: 'توضیح کافی برای رویداد آنلاین ناامن.',
+        format: 'online',
+        onlineUrl: 'http://meet.example/room',
+        capacity: 5,
+        categories: ['music'],
+        startAt: futureIso(),
+        durationMinutes: 60,
+        timezone: 'Asia/Tehran',
+        contentLocale: 'fa',
+      },
+    })
+    expect(response.status).toBe(400)
+    expect((response.body.error.details as { fields: Record<string, string> }).fields.onlineUrl).toBe('invalid_url')
+  })
+
   /* ------------------------------------------------------ material changes */
 
   it('notifies confirmed registrants of material edits but not of free edits', async () => {
@@ -457,5 +477,39 @@ describe('event discovery, updates and recurring series', () => {
     )
     const hidden = await harness.call('GET', `/api/v1/organizers/${event.organizer.slug}`)
     expect(hidden.status).toBe(404)
+  })
+
+  it('removes a deleted organizer’s public identity and slug', async () => {
+    const event = await published()
+    const oldSlug = event.organizer.slug
+    expect((await harness.call('GET', `/api/v1/organizers/${oldSlug}`)).status).toBe(200)
+
+    expect(
+      (
+        await harness.call('POST', '/api/v1/me/password', {
+          cookie: organizer.cookie,
+          body: { password: 'correct horse battery' },
+        })
+      ).status,
+    ).toBe(200)
+    const deleted = await harness.call('DELETE', '/api/v1/me/account', {
+      cookie: organizer.cookie,
+      body: { confirmation: 'delete', password: 'correct horse battery' },
+    })
+    expect(deleted.status).toBe(200)
+
+    const rows = await harness.db.execute<{
+      display_name: string
+      bio: string | null
+      page_slug: string
+      suspended_at: string | null
+    }>(
+      sql`select display_name, bio, page_slug, suspended_at from organizer_profiles where user_id = ${organizer.userId}`,
+    )
+    expect(rows.rows[0]?.display_name).toBe('')
+    expect(rows.rows[0]?.bio).toBeNull()
+    expect(rows.rows[0]?.page_slug).toMatch(/^deleted-/)
+    expect(rows.rows[0]?.suspended_at).not.toBeNull()
+    expect((await harness.call('GET', `/api/v1/organizers/${oldSlug}`)).status).toBe(404)
   })
 })

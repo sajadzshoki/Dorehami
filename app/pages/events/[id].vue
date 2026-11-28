@@ -77,7 +77,7 @@ useHead(() => ({
       ? [
           {
             type: 'application/ld+json',
-            innerHTML: JSON.stringify({
+            innerHTML: serializeJsonLd({
               '@context': 'https://schema.org',
               '@type': 'Event',
               name: event.value.title,

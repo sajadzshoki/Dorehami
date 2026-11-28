@@ -14,9 +14,10 @@
  *      caller the data needed to issue a session.
  *
  * A phone number is never echoed back to a caller who queried a different number,
- * and an OTP request for an unknown number has exactly the same response shape
- * and timing class as one for a known number, so the endpoint is not an account
- * enumeration oracle.
+ * and an OTP request has exactly the same response shape and timing class for an
+ * unknown number, a new account and a suspended/deletion-pending account. Status
+ * is disclosed only *after* the caller proves control of the number by verifying
+ * the code, so the request endpoint is not an account-enumeration oracle.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Database } from '../../utils/db'
@@ -46,8 +47,6 @@ export interface OtpRequestResult {
   expiresAt: string
   /** Seconds until a new request is allowed. */
   resendAfter: number
-  /** True when a new account will be created on verify. */
-  isNewAccount: boolean
 }
 
 export interface OtpVerifyInput {
@@ -145,14 +144,10 @@ export async function requestOtp(deps: OtpDeps, input: OtpRequestInput): Promise
     }
   }
 
-  const account = await db
-    .select({ id: users.id, status: users.status })
-    .from(users)
-    .where(eq(users.phone, phone))
-    .limit(1)
-  const current = account[0]
-  if (current?.status === 'suspended') throw apiError(403, 'ACCOUNT_SUSPENDED')
-  if (current?.status === 'deletion_pending') throw apiError(403, 'ACCOUNT_DELETION_PENDING')
+  // No account lookup here. Suspended and deletion-pending accounts receive the
+  // same 202 and the same SMS attempt as an unknown number; `verifyOtp` refuses
+  // them after the code proves the caller controls the phone. Returning a status
+  // here would turn this endpoint into a free account-existence oracle.
 
   // ---- create + deliver ---------------------------------------------------
   const code = generateOtpCode(CODE_LENGTH)
@@ -194,7 +189,7 @@ export async function requestOtp(deps: OtpDeps, input: OtpRequestInput): Promise
     })
   })
 
-  logger.info({ event: 'auth.otp.requested', purpose, isNewAccount: !current }, 'OTP challenge created')
+  logger.info({ event: 'auth.otp.requested', purpose }, 'OTP challenge created')
 
   return {
     // Masked for display; the client already knows the number it typed, and a
@@ -202,7 +197,6 @@ export async function requestOtp(deps: OtpDeps, input: OtpRequestInput): Promise
     phone,
     expiresAt: expiresAt.toISOString(),
     resendAfter: config.otpResendCooldownSeconds,
-    isNewAccount: !current,
   }
 }
 

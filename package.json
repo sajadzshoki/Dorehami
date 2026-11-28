@@ -27,6 +27,8 @@
     "seed:dev": "node scripts/seed-dev.mjs",
     "config:check": "node --import tsx scripts/config-check.ts",
     "scan:secrets": "node --import tsx scripts/secret-scan.ts",
+    "scan:artifacts": "node --import tsx scripts/secret-scan.ts --artifacts",
+    "accounts:maintain": "node --import tsx scripts/account-maintenance.ts",
     "verify": "pnpm check && pnpm test:integration",
     "image:check": "node --import tsx scripts/image-check.ts --static-only",
     "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm tokens:check && pnpm config:check && pnpm scan:secrets && pnpm build",

@@ -143,10 +143,26 @@ record(
 
 // Environment names only — values must come from the deployment host.
 const envKeys = Object.keys(app?.environment ?? {})
+const requiredEnv = [
+  'APP_BASE_URL',
+  'DATABASE_URL',
+  'SESSION_SECRET',
+  'SMS_PROVIDER',
+  'KAVENEGAR_API_KEY',
+  'KAVENEGAR_SENDER',
+  'MINIO_ENDPOINT',
+  'MINIO_ACCESS_KEY',
+  'MINIO_SECRET_KEY',
+]
 record(
   'app environment is deployment-supplied',
-  envKeys.includes('DATABASE_URL') && envKeys.includes('APP_BASE_URL'),
-  envKeys.join(', '),
+  requiredEnv.every((key) => envKeys.includes(key)),
+  `missing: ${requiredEnv.filter((key) => !envKeys.includes(key)).join(', ') || 'none'}`,
+)
+record(
+  'production auth/media env is explicit',
+  app?.environment?.MEDIA_DRIVER === 'minio' && app?.environment?.NODE_ENV === 'production',
+  `NODE_ENV=${app?.environment?.NODE_ENV} MEDIA_DRIVER=${app?.environment?.MEDIA_DRIVER}`,
 )
 const literalSecrets = Object.entries(app?.environment ?? {}).filter(
   ([key, value]) => /PASSWORD|SECRET|TOKEN|KEY/i.test(key) && typeof value === 'string' && !value.includes('$'),

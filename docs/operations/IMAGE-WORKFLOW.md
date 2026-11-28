@@ -79,6 +79,12 @@ docker buildx imagetools inspect caddy:2.11.7
 ```
 
 Record each digest in `DEPLOYMENT-AND-BACKUP-PLAN.md` and use `image: name@sha256:…`.
+For the app base layer, pass the digest through the build argument:
+
+```bash
+docker build --build-arg NODE_IMAGE=node:24.22.3-alpine3.24@sha256:<digest> -t dorehami-app:<sha> .
+```
+
 This is tracked as an open Phase 1 item (not silently assumed done).
 
 ## 4. Reproducing the build

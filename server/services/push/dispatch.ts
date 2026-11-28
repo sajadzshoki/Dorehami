@@ -19,6 +19,7 @@ import {
   users,
 } from '../../../db/schema'
 import { buildPushContent } from './content'
+import { isAllowedPushEndpoint } from './subscriptions'
 import { getPushProvider } from './provider'
 
 /** Seconds between attempts 1→2, 2→3. A later attempt uses the last value. */
@@ -128,6 +129,22 @@ export async function processPushQueue(
         .set({
           status: 'exhausted',
           lastError: 'preference_disabled',
+          lastAttemptAt: now,
+          updatedAt: now,
+        })
+        .where(eq(pushDeliveries.id, delivery.id))
+      continue
+    }
+
+    if (!isAllowedPushEndpoint(delivery.endpoint)) {
+      // A row written before the allow-list existed (or by a compromised
+      // database) must never become an outbound request.
+      summary.exhausted += 1
+      await db
+        .update(pushDeliveries)
+        .set({
+          status: 'exhausted',
+          lastError: 'endpoint_not_allowed',
           lastAttemptAt: now,
           updatedAt: now,
         })

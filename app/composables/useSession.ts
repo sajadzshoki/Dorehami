@@ -34,11 +34,3 @@ export function useSession() {
 
   return { session: data, user, authenticated, pending, reload, signOut }
 }
-
-/** Only same-origin paths are accepted as a post-login destination (T-21). */
-export function safeRedirect(value: unknown, fallback = '/'): string {
-  if (typeof value !== 'string') return fallback
-  if (!value.startsWith('/') || value.startsWith('//')) return fallback
-  if (value.startsWith('/login')) return fallback
-  return value.slice(0, 300)
-}

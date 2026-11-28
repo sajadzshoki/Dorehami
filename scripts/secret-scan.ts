@@ -1,16 +1,18 @@
 /**
  * Repository secret scan — fast, dependency-free, CI-friendly.
  *
- * Scope: files tracked by git (plus untracked, non-ignored files) under the
- * repository root, excluding build output and the lockfile (which legitimately
- * contains registry integrity hashes).
+ * Scope: by default, files tracked by git (plus untracked, non-ignored files)
+ * under the repository root, excluding build output and the lockfile (which
+ * legitimately contains registry integrity hashes). `--artifacts` scans the
+ * production `.output/` tree instead — a built bundle is a release artifact and
+ * must not carry a credential that source scanning would miss.
  *
  * It looks for *credential shapes*, not the words "secret" or "password", so
  * documentation that merely names a variable does not fail the scan.
  * Exit code 1 when a finding is reported; findings never echo the full match.
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { extname } from 'node:path'
 
 const SKIP_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.woff', '.woff2', '.pdf', '.zip'])
@@ -42,7 +44,19 @@ const RULES: Rule[] = [
   { name: 'basic-auth-uri', pattern: /https?:\/\/[^\s:@/"']+:[^\s:@/"']{6,}@[^\s/"']+/g, allow: PLACEHOLDER },
 ]
 
+const artifactMode = process.argv.includes('--artifacts')
+
 function candidateFiles(): string[] {
+  if (artifactMode) {
+    if (!existsSync('.output')) {
+      console.error('Artifact scan requested but .output/ does not exist; run the production build first.')
+      process.exit(1)
+    }
+    return readdirSync('.output', { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `${entry.parentPath}/${entry.name}`.replace(/^\.\//, ''))
+      .filter((file) => !file.endsWith('.map'))
+  }
   const output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
@@ -53,7 +67,7 @@ function candidateFiles(): string[] {
 const findings: Array<{ rule: string; file: string; line: number }> = []
 
 for (const file of candidateFiles()) {
-  if (SKIP_PATHS.some((pattern) => pattern.test(file))) continue
+  if (!artifactMode && SKIP_PATHS.some((pattern) => pattern.test(file))) continue
   if (SKIP_EXTENSIONS.has(extname(file).toLowerCase())) continue
   let content: string
   try {
@@ -81,4 +95,8 @@ if (findings.length > 0) {
   }
   process.exit(1)
 }
-console.log('Secret scan clean (tracked + untracked non-ignored files).')
+console.log(
+  artifactMode
+    ? 'Secret scan clean (.output build artifacts).'
+    : 'Secret scan clean (tracked + untracked non-ignored files).',
+)

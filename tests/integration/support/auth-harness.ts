@@ -322,6 +322,8 @@ export async function createHarness(options: HarnessOptions): Promise<Harness> {
   process.env.DATABASE_URL = options.databaseUrl
   process.env.SESSION_SECRET = options.env?.SESSION_SECRET ?? 'test-only-session-secret-0123456789abcdef'
   process.env.SMS_PROVIDER = options.env?.SMS_PROVIDER ?? 'mock'
+  // The harness models a reverse-proxied deployment: it always sets the header.
+  process.env.TRUST_PROXY_HEADERS = options.env?.TRUST_PROXY_HEADERS ?? 'true'
   delete process.env.LOG_LEVEL
   for (const [key, value] of Object.entries(options.env ?? {})) process.env[key] = value
 

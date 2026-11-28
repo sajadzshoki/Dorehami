@@ -32,6 +32,12 @@ const envSchema = z
     /** Path to a PEM CA bundle; required when DATABASE_SSL is true for a private CA. */
     DATABASE_SSL_CA_PATH: z.string().min(1).optional(),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    /**
+     * Honour `x-forwarded-for` for rate-limit keys. Off by default: a directly
+     * reachable app must not let a caller choose its own limiter identity. Set
+     * to `true` only behind a proxy that overwrites the header.
+     */
+    TRUST_PROXY_HEADERS: booleanish.default('false'),
 
     // ---- auth (Phase 3) ---------------------------------------------------
     /**
@@ -190,6 +196,7 @@ export type AppConfig = Readonly<{
   databasePoolMax: number
   databaseSslCaPath: string | undefined
   logLevel: 'debug' | 'info' | 'warn' | 'error'
+  trustProxyHeaders: boolean
   sessionSecret: string | undefined
   smsProvider: 'mock' | 'kavenegar' | undefined
   kavenegarApiKey: string | undefined
@@ -259,6 +266,7 @@ export function parseConfig(source: Record<string, string | undefined>): AppConf
     databasePoolMax: parsed.DATABASE_POOL_MAX,
     databaseSslCaPath: parsed.DATABASE_SSL_CA_PATH,
     logLevel: parsed.LOG_LEVEL,
+    trustProxyHeaders: parsed.TRUST_PROXY_HEADERS === 'true',
     sessionSecret: parsed.SESSION_SECRET,
     smsProvider: parsed.SMS_PROVIDER,
     kavenegarApiKey: parsed.KAVENEGAR_API_KEY,

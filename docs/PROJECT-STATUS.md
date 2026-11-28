@@ -1,13 +1,13 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 7 (organizer workspace and administration) — implemented and verified
-against a real PostgreSQL; see §0.5.** The repository now has an organizer profile
-with verification requests, a publication-review queue, a privacy-filtered
-registration overview, membership-scoped community management, and an admin
-workspace for users, organizers, events, communities, reports, taxonomy, settings
-and the audit feed. Account suspension and organizer-capability suspension are
-separate, audited flows.
+**Phase 8 (security, quality and MVP acceptance) — audit complete; one High
+dependency advisory remains a release blocker; see §0.6.** The Phase 7 organizer
+and admin workspaces remain in place. Phase 8 fixed account enumeration, CSRF,
+response hardening (CSP with per-response nonce), session-idle and admin-idle
+enforcement, account-deletion side effects, push-endpoint SSRF, plain-HTTP join
+links, JSON-LD escaping and stale shared-context messaging, and added the
+`/robots.txt` + `/sitemap.xml` crawler contract.
 
 Phase 6 remains in place (notification centre, per-type push preferences, push
 outbox, installable PWA, offline fallback and ICS reminder).
@@ -468,3 +468,70 @@ No payments, refunds or settlements exist.
 no DM read path, no second-approver workflow, no automated occurrence top-up, and
 no browser-level modal click-through in this environment. These are recorded, not
 waived.
+
+
+## 0.6 Phase 8 — security, quality and MVP acceptance (audit complete)
+
+Phase 8 did not add product features. It audited every area required by the phase
+brief and fixed the confirmed critical/high issues it found. The full finding
+ledger and release blockers are in
+[`docs/security/THREAT-MODEL.md`](security/THREAT-MODEL.md#phase-8-verification-note-security-quality-and-mvp-acceptance).
+
+**What changed**
+
+- **Auth.** OTP request no longer reveals account existence/status or
+  `isNewAccount`; status is disclosed only after code verification. Password
+  login has separate per-phone/per-IP limits and a timing-equalising dummy hash.
+  `x-forwarded-for` is ignored unless `TRUST_PROXY_HEADERS=true`.
+- **Sessions.** Sliding idle now actually extends on use; admin sessions are
+  refused after 12 idle hours.
+- **CSRF/CORS.** Cross-site mutating API requests are refused by Origin and
+  `Sec-Fetch-Site`; no CORS grant is emitted.
+- **Headers.** CSP (`script-src 'self'` + per-response nonce), nosniff, referrer,
+  permissions, COOP/CORP; HSTS/XFO only in production.
+- **Deletion.** Cancels future registrations (releasing seats and notifying
+  organizers), revokes push subscriptions, removes the organizer's public
+  identity immediately; `pnpm accounts:maintain` anonymizes after 30 days.
+- **Uploads/network.** Soft-deleted events can no longer receive covers; push
+  endpoints are restricted to known browser push providers (SSRF).
+- **SEO.** `/robots.txt` and `/sitemap.xml` list only public/published content;
+  private pages stay `noindex`.
+- **Abuse.** Community posts/comments/reactions are rate-limited.
+
+**Verification actually executed on this host (2026-10-14)**
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | pass |
+| `pnpm format:check` | pass |
+| `npx nuxt typecheck` (strict) | pass |
+| `pnpm test:unit` | **156 pass / 22 files** |
+| `pnpm test:integration` | **108 pass / 11 files** |
+| `pnpm check` (lint, typecheck, unit, tokens, config, secret scan, build) | pass |
+| `pnpm ui:check` against the production build | **137/137 pass** |
+| `pnpm scan:secrets` / `pnpm scan:artifacts` | clean |
+| `pnpm config:check` | 13 cases pass |
+| `node scripts/compose-check.mjs` | 27/27 pass |
+| `pnpm image:check` (`--static-only`) | pass; runtime checks skipped (no Docker daemon) |
+| Production build | pass; client 1.21 MB, 491.12 kB gzip |
+| `pnpm audit --prod` | **6 advisories (1 high, 5 moderate) — release blocker** |
+| Local warm SSR TTFB (seeded dev DB) | 20–90 ms (home/discover/event/sitemap) |
+| Docker image build, live MinIO policy, headless axe/Lighthouse, real SMS/push | **not run** (no daemon/registry/browser/provider credentials) |
+
+**Known limits, not waived**
+
+- The one High dependency advisory (`decode-uri-component` via
+  `minio@8.0.7 > query-string@7.1.3`) has no compatible upstream fix; see the
+  threat model for the reachability argument and the release-blocker decision.
+  The base Node image is an exact tag, not a digest, in the local Dockerfile.
+- AC-PLAT 20 (LCP/INP/CLS) and 21 (WCAG 2.2 AA / keyboard-only J1–J4) are
+  **blocked**, not passed: there is no browser or lab harness here. `ui-check`
+  is static HTML evidence only.
+- The 30-day anonymization is a scheduler job (`pnpm accounts:maintain`); this
+  repository does not run a scheduler. A deployment without one leaves accounts
+  in `deletion_pending`.
+- Community posts/comments, DMs and media rows are retained under the
+  pseudonymous user id after anonymization; retention policy needs legal review
+  (D-06). No legal/privacy-compliance claim is made.
+- No live MinIO bucket-policy test, no image-layer secret scan, no real Kavenegar
+  delivery and no real push service call.

@@ -14,7 +14,7 @@ Method: asset/actor/path analysis per feature area; severity = likelihood × imp
 | T-08 | SQL injection / malicious input (DB / A,U) | Crafted filters, search `q`, sort params | M×H = **High** | Drizzle parameterized queries only; sort/filter whitelists; schema validation at boundary; no raw SQL string building | DB error alerting (sanitized) | Injection payload corpus in API tests; code-review rule: no string-concatenated SQL | P1 |
 | T-09 | XSS (content / M) | Script in posts, descriptions, links, display names rendered to others | H×H = **Critical** | Vue auto-escaping; never `v-html` on user content (rich text, if ever, via sanitized renderer — MVP plain text, Provisional); URL scheme whitelist (`https:` only); CSP headers | CSP report endpoint (Phase 8) | Stored-XSS payload tests on every user-content field; CSP present in headers test | P1 |
 | T-10 | CSRF / CORS / cookie misuse (sessions / A) | Cross-site POSTs with victim cookie | M×H = **High** | SameSite=Lax (Strict where flows allow), CSRF token or strict Origin/Referer check on mutations (Nitro config Phase 1), CORS allowlist = own origins only | Origin-mismatch logging | Cross-origin mutation test → 403; CORS preflight test | P1 (Phase 1) |
-| T-11 | SSRF (server / U,M) | Event online-URL/image-from-URL fetched server-side, metadata endpoint probing | M×M = **Medium** | MVP: **no server-side fetching of user URLs at all** (links stored, never fetched; images only via upload) — removes the class; any future fetcher needs allowlist + private-range blocking | Egress logging if fetcher ever added | Code/architecture test: no fetch of user-supplied URLs; config review | P2 |
+| T-11 | SSRF (server / U,M) | Event online-URL/image-from-URL fetched server-side, metadata endpoint probing | M×M = **Medium** | Event links and images are never fetched. The one outbound user-influenced target is a Web Push endpoint: it must be `https:` and belong to a known browser push provider (FCM, Mozilla, Apple, WNS), checked both when stored and again at dispatch (Phase 8, T-25). | Egress logging if a fetcher is ever added | `push-endpoint.test.ts` allow/deny matrix; code/architecture check for `fetch` of user URLs | P2 |
 | T-12 | Malicious uploads / MinIO exposure (media, infra / U,Bot) | MIME spoofing, oversized/polyglot files, public bucket listing | H×H = **Critical** | Size caps, content-sniffed type whitelist (images only in MVP), server-generated object keys, private buckets, short-lived signed URLs, AV scan (Provisional Phase 8 if available), no SVG uploads (or sanitized) | Upload rejection metrics; bucket-policy check in deploy runbook | Upload spoofed/oversized/SVG tests rejected; anonymous bucket listing denied; signed URL expiry test | P1 (Phase 4/2 media) |
 | T-13 | SMS abuse / provider cost (budget / Bot,A) | OTP request flooding many numbers | H×M = **High** | Per-phone/IP/device rate limits + cooldowns, CAPTCHA after threshold (Provisional, privacy-reviewed), daily budget alert | Provider spend/request dashboards, alerts | Load test: flood capped, `429` + cooldown enforced | P1 (Phase 3) |
 | T-14 | Spam, bot registrations, report abuse (integrity / Bot,M) | Mass signups, fake registrations filling capacity, false reports | H×M = **High** | Auth required to register; rate limits; publication review for low trust; report rate limits; admin tooling to bulk-remove | Registration-velocity metrics per event/organizer | Bot-simulation test hits limits; capacity cannot be filled by one account (1 reg/user) | P2 |
@@ -28,6 +28,7 @@ Method: asset/actor/path analysis per feature area; severity = likelihood × imp
 | T-22 | Mock/dev functionality in production (integrity / A) | Mock SMS accepts `123456`, debug routes shipped | M×C = **Critical** | Provider selection by env with production fail-fast validation; mock adapter excluded/blocked when `NODE_ENV=production`; no debug routes in prod build; startup config validation refuses unsafe combos | Startup self-check logs provider mode (name only); deploy checklist item | Production-mode boot with mock/missing SMS config **fails**; fixed-code OTP rejected in prod-mode test | P1 (Phase 1/3) |
 
 | T-23 | Blocked-user circumvention & suspension bypass (users, integrity / M, suspended U) | Blocked user creates a new conversation path or keeps sending in an old one; suspended organizer keeps acting through an already-issued session or stale capability cache | M×M = **Medium** | Block + suspension enforced server-side at initiation, send, and every privileged mutation (not just at login); suspension revokes sessions immediately; capability checks read authoritative state, never cached claims (DOMAIN-MODEL §10–12) | Denied-send/suspension-action logging | Tests: after block, initiation and sends fail generically; after suspension, existing session tokens and event-mutation calls are rejected | P2 (Phase 5/7; **if D-05 approved** — otherwise report-only subset applies) |
+| T-25 | Push-endpoint SSRF (server/network / U) | Register `https://127.0.0.1/…`, a metadata service or an attacker host as a push subscription, then make the dispatcher POST to it | M×M = **Medium** | Provider-host allow-list on save **and** dispatch; `https:` only; `localhost`/private literals and suffix-confusion hosts rejected; per-user subscription limit | Dispatch marks a non-allow-listed legacy row `exhausted` without a network call | Unit allow/deny matrix and integration subscription tests | P1 (Phase 8) |
 | T-24 | Production-image supply-chain tampering (infra / external attacker, compromised CI) | Floating base tags, unverified artifact substitution, or tampered CI output reaches the VPS | L×H = **High** | App image built by the ADR-0018 selected workflow (standard Dockerfile by founder-approved default; Dockerfile-less only if it passes the same E-1 criteria) from base images **pinned by digest**, no secrets in any image layer (scanned), image referenced by digest in production Compose, registry write access limited to CI, artifact digest recorded per release; fallback Option B requires checksum-verified tarballs | Registry/CI audit logs; deploy-time digest recorded in release notes | Phase 1 experiment E-1: altered digest/checksum is rejected; deploy refuses a floating tag; secret scan of image layers passes | P1 (Phase 1) |
 
 ## Residual risks & notes
@@ -119,3 +120,66 @@ sign-in state, (b) no private navigation is served from `dorehami-v1-public`, an
   server tests; there is no second-approver workflow. Both are Phase 8 policy
   decisions, not hidden guarantees. No browser-level click-through was possible in
   this environment.
+
+## Phase 8 verification note (security, quality and MVP acceptance)
+
+Audit date: 2026-10-14. This section records what changed, what was verified and
+what remains a **release blocker**. Nothing below is waived.
+
+### Fixed in Phase 8
+
+| Finding | Area | Fix | Evidence |
+|---|---|---|---|
+| F1 — account enumeration | Auth | `POST /auth/otp/request` no longer returns `isNewAccount` or `403 ACCOUNT_SUSPENDED` / `ACCOUNT_DELETION_PENDING`. Every phone gets the same `202` shape and an SMS attempt; status is disclosed only by `verify` after the code proves control. The request audit row stores `targetId: null`, not an IP hash. | `auth-otp.test.ts`: known/unknown/suspended identical request shape; suspended refused at verify; audit row contains neither phone nor IP hash |
+| F2 — soft-deleted event media | Authz | `uploadMedia` used `eq(events.deletedAt, events.deletedAt)` (always true); now `isNull`. | typecheck + code review; existing media authorization suite |
+| F3 — inline JSON-LD | XSS | `serializeJsonLd` escapes `<`, `>`, `&`, U+2028/29 before `innerHTML`. | `safe-json.test.ts` |
+| F4 — admin user lookup | Efficiency | `getAdminUser` runs one id query instead of listing page 1 then querying again. | `organizer-admin.test.ts` |
+| F5 — stale shared context | Messaging | A conversation may be opened only from a `scheduled`, not-yet-started occurrence; cancelled/past occurrences no longer qualify. | `social-privacy.test.ts` |
+| F7 — response hardening | Headers | CSP (`script-src 'self' 'nonce-…'`, `object-src 'none'`, `frame-ancestors`), nosniff, referrer policy, permissions policy, COOP/CORP; HSTS and `X-Frame-Options: DENY` in production only (dev previews stay frameable via CSP). | `security-headers.test.ts`, `ui-check` header checks |
+| F8 — dependency advisories | Supply chain | No upstream fix exists for `decode-uri-component` (via `minio@8.0.7 > query-string@7.1.3`); `stream-json` and `minimatch` are also transitive. Documented rather than overridden (the ESM-only fixed decoder would break minio's CJS `require`). | `pnpm audit --prod` (see blocker below) |
+| F10 — crawler surface | SEO | `/robots.txt` disallows every authenticated workspace; `/sitemap.xml` lists only published future events, published communities and active organizers; error pages are `noindex`; private pages keep `x-robots-tag`. | `ui-check` robots/sitemap checks |
+| F12 — join link scheme | Events | `onlineUrl` must be `https:`; `http:` is rejected. | `events-organizer.test.ts` |
+| New — CSRF/CORS | Sessions | Origin/`Sec-Fetch-Site` check on every mutating `/api/` request; no CORS grant is emitted. | `ui-check` cross-site POST → `403`; same-origin app unaffected |
+| New — proxy spoofing | Rate limits | `x-forwarded-for` is ignored unless `TRUST_PROXY_HEADERS=true`; production Compose sets it explicitly. | `config.test.ts` |
+| New — session idle | Sessions | `currentAuth` now calls `touchSession`, so the sliding deadline actually moves; admin sessions resolve only within a 12-hour last-touch window. | `auth-profile.test.ts`, `organizer-admin.test.ts` |
+| New — deletion side effects | Privacy | Account deletion cancels future registrations (releasing seats and notifying organizers), revokes push subscriptions, and removes the organizer's public name/bio/slug immediately. `scripts/account-maintenance.ts` anonymizes after the published 30-day window. | `events-registration.test.ts`, `events-organizer.test.ts`, `notifications-push.test.ts` |
+| New — push SSRF | Network | Provider allow-list on save and dispatch (T-25). | `push-endpoint.test.ts` |
+| New — community abuse | Rate limits | Posts (20/h), comments (60/h) and reactions (120/h) are limited per user. | route-level control; integration suites |
+
+### Verified strengths (selected)
+
+OTP single-use + row lock + attempt budget; identical password-login failure;
+capacity row lock + partial unique index under twelve concurrent requests;
+attendee list `403 participants_only`; non-participant conversation `404`; blocks
+symmetric and silent; audit reads omit `ipHash`; settings allow-list; push
+takeover `409 endpoint_taken`; `joinUrl` only for organizer/confirmed viewer and
+deliberately absent from the ICS feed; compose prod read-only, non-root,
+`cap_drop: ALL`, digest-pinned app image with a separate migration job.
+
+### Release blockers (not waived)
+
+1. **Dependency advisory (High).** `pnpm audit --prod` reports 6 advisories
+   (1 high, 5 moderate) in `decode-uri-component@0.2.2`, `stream-json@1.9.1` and
+   `minimatch@10.2.6`, all pulled through `minio` or `nitropack > archiver`.
+   `minio@8.0.7` is the latest release and still requires the vulnerable
+   `query-string@7` / `stream-json` ranges; no patched compatible version exists.
+   `decode-uri-component@0.5.1` is ESM-only and cannot be substituted under
+   `query-string@7`'s CommonJS `require`. The high ReDoS path is not reached by
+   this code (`minio` uses only `query-string.stringify`; no user input is
+   parsed), but the advisory is not fixed and therefore blocks release until an
+   upstream release, a reviewed patch, or a replacement client with a documented
+   risk decision.
+2. **Base-image digest (Medium).** `Dockerfile` defaults to an exact Node version
+   tag, not a digest. A release build must pass a digest-pinned `NODE_IMAGE`; no
+   registry/daemon is available here to obtain or test one.
+3. **No live deployment proof.** No Docker daemon, registry, or headless browser
+   on this host: the image was not built, MinIO bucket policy was not exercised,
+   and a11y/performance were not measured in a real browser.
+
+### Residual privacy items (not legal claims)
+
+Account anonymization clears the profile, organizer identity and interests and
+releases the phone, but community posts/comments, direct messages and uploaded
+media rows are retained under the pseudonymous user id. Retention periods and
+whether user content should be deleted or tombstoned require the legal/privacy
+review (D-06) already recorded as open. No compliance claim is made.

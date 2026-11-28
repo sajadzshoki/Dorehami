@@ -40,6 +40,11 @@ describe('environment configuration', () => {
     expect(config.logLevel).toBe('info')
   })
 
+  it('does not trust proxy headers unless explicitly enabled', () => {
+    expect(parseConfig({}).trustProxyHeaders).toBe(false)
+    expect(parseConfig({ TRUST_PROXY_HEADERS: 'true' }).trustProxyHeaders).toBe(true)
+  })
+
   it('returns a frozen object (config cannot be mutated at runtime)', () => {
     expect(Object.isFrozen(parseConfig({}))).toBe(true)
   })

@@ -290,3 +290,39 @@ top-up (Phase 4 note), no bulk attendee export (deliberate), no admin editing of
 event content (authorization boundary), and no payments/refunds/settlements
 (scope). Real-browser click-through of every modal is not available here; the
 underlying calls and authorization are covered by integration tests.
+
+## Phase 8 security, quality and MVP acceptance (AC-P8)
+
+Status after Phase 8 (2026-10-14). Every row was executed on this host unless the
+evidence says otherwise. A dependency advisory and the absence of a browser,
+Docker daemon and registry remain **release blockers**, not waivers.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| P8-1 | Confirmed critical/high findings are fixed with regression tests | **Verified & passing** | OTP enumeration, soft-deleted-event upload authorization, CSRF/CORS, security headers, session idle/admin idle, account-deletion side effects, push-endpoint SSRF, plain-HTTP join links and JSON-LD escaping are fixed; each has a unit or integration test (see THREAT-MODEL Phase 8). |
+| P8-2 | Auth/OTP abuse and session security | **Verified & passing** | OTP single-use/lockout/cooldown tests still pass; request shape is identical for known/unknown/suspended/deletion-pending phones; password login has per-phone and per-IP limits and a timing-equalising dummy hash; sliding idle now actually extends. |
+| P8-3 | Authorization, IDOR/BOLA and resource ownership | **Verified & passing** | Existing per-endpoint two-user suites pass (events, communities, messaging, media, admin); the media organizer predicate now excludes soft-deleted events. |
+| P8-4 | SQLi, XSS, CSRF, CORS | **Verified & passing** | All SQL is parameterised; the only `innerHTML` sink is JSON-LD and uses `serializeJsonLd`; cross-site mutations return `403` (ui-check) and no CORS grant exists. |
+| P8-5 | Rate limiting and abuse prevention | **Verified & passing** | OTP per phone/IP, OTP verify per phone/IP, password per phone/IP, registrations, media, reports, messages, push subscriptions, and now posts/comments/reactions. |
+| P8-6 | Upload validation and private media | **Verified & passing (MinIO live check blocked)** | Magic-byte whitelist, 5 MiB cap, no SVG, server keys, authorization on every byte, short signed URLs; no Docker daemon to exercise the real bucket policy. |
+| P8-7 | Capacity concurrency and duplicate registration | **Verified & passing** | Twelve concurrent HTTP registrations for five seats produce exactly five confirmed; duplicate is `ALREADY_REGISTERED`; cancellation frees a seat. |
+| P8-8 | Recurrence, time zones and DST | **Verified & passing** | Unit gap/fold tests and event timezone materialisation tests pass. |
+| P8-9 | Privacy, account deletion and data retention | **Verified & passing for implemented retention** | Deletion cancels future seats, revokes push, hides the organizer page/name/slug immediately; `accounts:maintain` anonymises after 30 days. Content-retention policy remains a legal-review item (D-06); no compliance claim. |
+| P8-10 | Blocking, messaging and conversation access | **Verified & passing** | Symmetric/silent blocks; non-participant `404`; shared context now requires an upcoming scheduled occurrence. |
+| P8-11 | Admin permissions and audit logs | **Verified & passing** | Non-admin `403` on every admin route; every sensitive mutation writes one append-only row; metadata deny-list and no IP in the feed; admin idle window enforced. |
+| P8-12 | Dependency and supply-chain vulnerabilities | **FAILED — release blocker** | `pnpm audit --prod`: 6 advisories (1 high, 5 moderate) through `minio`/`nitropack`; latest `minio@8.0.7` still carries the ranges and no compatible patch exists. Base Node image is tag-pinned locally; release build must pass a digest. |
+| P8-13 | Secrets in source, logs, images and build artifacts | **Verified & passing for source/artifacts; image scan blocked** | `scan:secrets` and `scan:artifacts` clean; logger redaction tests; no Docker daemon for layer scan. |
+| P8-14 | Accessibility and keyboard navigation | **Implemented, not measured** | Static ui-check covers one `h1`, landmarks, skip links, alt text, empty controls, language/direction, focusable theme/locale/navigation controls (137 checks). No headless browser/axe run; WCAG 2.2 AA and keyboard-only J1–J4 are **not claimed**. |
+| P8-15 | Persian RTL / English LTR / theme consistency | **Verified & passing for server HTML** | Both locales render with correct `lang`/`dir`, Jalali/Gregorian differences and no untranslated chrome on the checked routes; theme control is a real button. Visual consistency needs a browser. |
+| P8-16 | SEO, SSR, public/private indexation | **Verified & passing** | Canonical/hreflang/OG and JSON-LD are present; `/robots.txt` and `/sitemap.xml` exist; sitemap contains only published future events, published communities and active organizers and no admin routes; private pages send `x-robots-tag: noindex`. |
+| P8-17 | Responsive behaviour and performance | **Partially verified** | Mobile navigation/bottom-bar markup is present in server HTML; local warm SSR TTFB 20–90 ms; client build 1.21 MB (491 kB gzip). No viewport rendering or Lighthouse/Core Web Vitals; AC-PLAT 20 does **not** pass. |
+| P8-18 | Error/empty states and failure recovery | **Verified & passing for server paths** | 404 boundary, empty states, provider failure (502, no challenge), migration failure drill, health/readiness and backup documentation are tested; interactive retry UI is not browser-tested. |
+| P8-19 | Lint, formatting, strict typecheck, unit, integration, build | **Verified & passing** | Final counts are recorded in `docs/PROJECT-STATUS.md` and SECURITY-BASELINE Phase 8. |
+| P8-20 | Threat model, security baseline, acceptance criteria and project status reflect actual results | **Verified & passing** | This file, `docs/security/*` and `docs/PROJECT-STATUS.md` were updated in the same commit; unresolved high items are marked blockers. |
+
+**AC-PLAT status after Phase 8:** 19 **verified**; 20 **blocked** (no browser/lab
+measurement); 21 **blocked** (no axe/browser; static checks only); 22 **verified**;
+23 **partially verified** (secret scan and missing-secret boot pass, the
+restore-from-backup drill was not re-run on this host — see operations notes);
+24 **verified**. AC-AUTH 1 (real Kavenegar delivery) remains unverified without
+provider credentials.

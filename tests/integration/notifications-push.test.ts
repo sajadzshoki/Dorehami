@@ -20,7 +20,7 @@ import type { PushMessage, PushResult, PushTarget } from '../../server/services/
 const PHONE_ORGANIZER = '09121115001'
 const PHONE_ATTENDEE = '09121115002'
 const PHONE_OTHER = '09121115003'
-const ENDPOINT = 'https://push.example.test/send/abc123'
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123'
 const VAPID = {
   VAPID_PUBLIC_KEY: 'B'.repeat(87),
   VAPID_PRIVATE_KEY: 'a'.repeat(43),
@@ -253,6 +253,28 @@ describe('notifications and push', () => {
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.endpoint, ENDPOINT))
     expect(rows[0]!.status).toBe('revoked')
+  })
+
+  it('revokes a browser subscription when the account is deleted', async () => {
+    expect((await subscribe(attendee.cookie)).status).toBe(201)
+    expect(
+      (
+        await harness.call('POST', '/api/v1/me/password', {
+          cookie: attendee.cookie,
+          body: { password: 'correct horse battery' },
+        })
+      ).status,
+    ).toBe(200)
+    const deleted = await harness.call('DELETE', '/api/v1/me/account', {
+      cookie: attendee.cookie,
+      body: { confirmation: 'delete', password: 'correct horse battery' },
+    })
+    expect(deleted.status).toBe(200)
+    const rows = await harness.db
+      .select({ status: pushSubscriptions.status })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, attendee.userId))
+    expect(rows[0]?.status).toBe('revoked')
   })
 
   it('queues, delivers and records provider-confirmed push without private content', async () => {

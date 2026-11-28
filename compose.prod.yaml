@@ -26,6 +26,32 @@ x-app: &app
     DATABASE_SSL: ${DATABASE_SSL:-false}
     DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
+    # Authentication. The mock SMS provider and the memory media adapter are
+    # rejected by `server/utils/config.ts` when NODE_ENV=production, so these are
+    # the real values or the app refuses to boot.
+    SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set}
+    SMS_PROVIDER: ${SMS_PROVIDER:?SMS_PROVIDER must be set}
+    KAVENEGAR_API_KEY: ${KAVENEGAR_API_KEY:?KAVENEGAR_API_KEY must be set}
+    KAVENEGAR_SENDER: ${KAVENEGAR_SENDER:?KAVENEGAR_SENDER must be set}
+    OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+    OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+    OTP_RESEND_COOLDOWN_SECONDS: ${OTP_RESEND_COOLDOWN_SECONDS:-60}
+    OTP_MAX_PER_PHONE_PER_HOUR: ${OTP_MAX_PER_PHONE_PER_HOUR:-5}
+    OTP_MAX_PER_IP_PER_HOUR: ${OTP_MAX_PER_IP_PER_HOUR:-20}
+    SESSION_IDLE_DAYS: ${SESSION_IDLE_DAYS:-30}
+    SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-90}
+    # Private object storage. The app talks to MinIO over the internal network;
+    # the console and the S3 API are never published by this overlay.
+    MEDIA_DRIVER: minio
+    MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio}
+    MINIO_PORT: ${MINIO_PORT:-9000}
+    MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY must be set}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY must be set}
+    MINIO_BUCKET: ${MINIO_BUCKET:-dorehami-media}
+    MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-5242880}
+    MEDIA_SIGNED_URL_TTL_SECONDS: ${MEDIA_SIGNED_URL_TTL_SECONDS:-900}
   depends_on:
     postgres:
       condition: service_healthy

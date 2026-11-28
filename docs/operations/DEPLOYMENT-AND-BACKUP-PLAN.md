@@ -22,10 +22,18 @@ evidence of a working VPS deployment.
 Local dev (Compose, mock SMS allowed) · optional staging (same topology, fake data, real provider in sandbox/test mode if available) · production (real provider mandatory). All config via env (ENVIRONMENT-AND-SECRETS); startup validation gates deploys; health check endpoint (`/health`, no config values) wired to Compose healthchecks for app (after DB reachable), Postgres (`pg_isready`), MinIO readiness.
 
 ## 3. HTTPS & proxy guidance
-Proxy obtains/renews TLS (e.g. Caddy automatic HTTPS or certbot-managed certs with the chosen proxy), redirects HTTP→HTTPS, sets/forwards security headers per SECURITY-BASELINE §1, caps request body size (aligned with upload limits), and forwards client IP via trusted headers consumed by rate limiting (spoofing considered — only the proxy may set them).
+Proxy obtains/renews TLS (e.g. Caddy automatic HTTPS or certbot-managed certs with the chosen proxy), redirects HTTP→HTTPS, sets/forwards security headers per SECURITY-BASELINE §1, caps request body size (aligned with upload limits), and forwards client IP via trusted headers consumed by rate limiting. Because those headers are spoofable, the app ignores `x-forwarded-for` unless **`TRUST_PROXY_HEADERS=true`**; set it only on the app container behind the proxy, never when the app port is reachable directly. `compose.prod.yaml` sets it for the bundled Caddy topology.
+
+Release builds must pass the base Node image **by digest** as the Dockerfile build argument:
+
+```bash
+docker build --build-arg NODE_IMAGE=node:24.22.3-alpine3.24@sha256:<digest> -t dorehami-app:<sha> .
+```
+
+The Dockerfile's tag-only default exists solely for local/static checks; a floating or tag-only base image is not a release artifact.
 
 ## 4. Release procedure (Phase 9 runbook skeleton)
-Pin image versions → run CI (tests + secret scan) → backup (§5) → run migrations forward (ADR-0004) → roll app → smoke tests (public page, OTP request with test number where provider permits, registration on a test event) → monitor error/OTP-spend alerts. Rollback = previous app artifact + (schema is forward-only, so rollback relies on expand/contract compatibility, ADR-0004).
+Pin image versions → run CI (tests, `pnpm scan:secrets`, and `pnpm scan:artifacts` over the built `.output`) → backup (§5) → run migrations forward (ADR-0004) → roll app → smoke tests (public page, OTP request with test number where provider permits, registration on a test event) → monitor error/OTP-spend alerts. Rollback = previous app artifact + (schema is forward-only, so rollback relies on expand/contract compatibility, ADR-0004).
 
 ## 5. Backup & restore
 - **PostgreSQL:** scheduled `pg_dump` (custom format) from a sidecar/cron on the host, Provisional daily full + WAL/binlog strategy decided in Phase 9 by data volume; retention Provisional 7 daily + 4 weekly, encrypted at rest, one copy off-VPS.
@@ -35,7 +43,7 @@ Pin image versions → run CI (tests + secret scan) → backup (§5) → run mig
 - RPO/RTO: Provisional RPO 24h / RTO 4h for MVP; tighten only with measured need.
 
 ## 6. Updates & maintenance
-Monthly pinned-image patch review (security advisories for Node/PostgreSQL/MinIO/proxy), staged on staging first; OS unattended security updates on the VPS host; dependency audit in CI (ADR-0017 gates). No secrets in Git at any point (T-19 checks in CI and pre-deploy).
+Monthly pinned-image patch review (security advisories for Node/PostgreSQL/MinIO/proxy), staged on staging first; OS unattended security updates on the VPS host; dependency audit in CI (ADR-0017 gates). Schedule `pnpm accounts:maintain` at least daily with the production `DATABASE_URL` (see ENVIRONMENT-AND-SECRETS §Account retention job); without it, accounts stay in `deletion_pending` past the 30-day promise. No secrets in Git at any point (T-19 checks in CI and pre-deploy).
 
 ## 7. Monitoring (minimal, privacy-conscious)
 Uptime + health, error rate, OTP request/spend vs budget alert (T-13), disk/volume growth, backup success alerts. No third-party analytics on authenticated pages (Baseline §9).

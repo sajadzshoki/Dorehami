@@ -455,6 +455,44 @@ describe('profiles, sessions and account lifecycle', () => {
     expect((await harness.call('DELETE', '/api/v1/me/sessions/nope', { cookie: first.cookie })).status).toBe(404)
   })
 
+  it('rate-limits password guesses per phone, not only per phone+address', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await harness.call<ErrorBody>('POST', '/api/v1/auth/password', {
+        headers: { 'x-forwarded-for': `198.51.100.${attempt}` },
+        body: { phone: PHONE_A, password: 'wrong password' },
+      })
+      expect(response.status).toBe(401)
+    }
+    // A fresh address would defeat a phone+IP key; the phone key must still hold.
+    const limited = await harness.call<ErrorBody>('POST', '/api/v1/auth/password', {
+      headers: { 'x-forwarded-for': '198.51.100.99' },
+      body: { phone: PHONE_A, password: 'wrong password' },
+    })
+    expect(limited.status).toBe(429)
+    expect(limited.body.error.code).toBe('RATE_LIMITED')
+  })
+
+  it('extends the idle deadline when a session is used', async () => {
+    const session = await signIn(PHONE_A)
+    // Simulate an hour-old deadline and a two-day-old last-seen stamp: the next
+    // authenticated request must extend both, not leave them frozen at creation.
+    await harness.db.execute(sql`
+      update sessions
+         set idle_expires_at = now() + interval '1 hour',
+             last_seen_at = now() - interval '2 days'
+       where user_id = ${session.userId}
+    `)
+    expect((await harness.call('GET', '/api/v1/me', { cookie: session.cookie })).status).toBe(200)
+    const after = await harness.db.execute<{ idle_days: number; last_seen_days: number }>(sql`
+      select extract(epoch from (idle_expires_at - now())) / 86400 as idle_days,
+             extract(epoch from (now() - last_seen_at)) / 86400 as last_seen_days
+        from sessions
+       where user_id = ${session.userId}
+    `)
+    expect(Number(after.rows[0]?.idle_days)).toBeGreaterThan(20)
+    expect(Number(after.rows[0]?.last_seen_days)).toBeLessThan(0.01)
+  })
+
   it('revokes every session, including the caller’s own, on logout-all', async () => {
     const first = await signIn(PHONE_A)
     const second = await signInOnSecondDevice(PHONE_A)
@@ -507,9 +545,15 @@ describe('profiles, sessions and account lifecycle', () => {
     // the row (and the audit trail) stay in place until anonymization runs.
     // (The earlier challenge would otherwise answer the resend cooldown first.)
     await harness.db.execute(sql`truncate table otp_challenges, rate_limits`)
-    const otp = await harness.call<ErrorBody>('POST', '/api/v1/auth/otp/request', { body: { phone: PHONE_A } })
-    expect(otp.status).toBe(403)
-    expect(otp.body.error.code).toBe('ACCOUNT_DELETION_PENDING')
+    const otp = await harness.call('POST', '/api/v1/auth/otp/request', { body: { phone: PHONE_A } })
+    expect(otp.status).toBe(202)
+    const code = harness.lastCode(normalizePhone(PHONE_A) as string)
+    expect(code).toMatch(/^\d{6}$/)
+    const verify = await harness.call<ErrorBody>('POST', '/api/v1/auth/otp/verify', {
+      body: { phone: PHONE_A, code },
+    })
+    expect(verify.status).toBe(403)
+    expect(verify.body.error.code).toBe('ACCOUNT_DELETION_PENDING')
     const password = await harness.call('POST', '/api/v1/auth/password', {
       body: { phone: PHONE_A, password: 'correct horse battery' },
     })

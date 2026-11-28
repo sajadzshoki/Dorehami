@@ -111,6 +111,20 @@ describe('organizer workspace and administration', () => {
     expect(await harness.db.select().from(auditLogs).where(eq(auditLogs.action, 'admin.user_suspended'))).toEqual([])
   })
 
+  it('refuses an admin session after twelve idle hours without affecting members', async () => {
+    await harness.db.execute(sql`
+      update sessions set last_seen_at = now() - interval '13 hours'
+       where user_id = ${admin.userId}
+    `)
+    await harness.db.execute(sql`
+      update sessions set last_seen_at = now() - interval '13 hours'
+       where user_id = ${organizer.userId}
+    `)
+    expect((await harness.call('GET', '/api/v1/admin/dashboard', { cookie: admin.cookie })).status).toBe(401)
+    // The shorter idle rule is an admin rule, not a global session timeout.
+    expect((await harness.call('GET', '/api/v1/me', { cookie: organizer.cookie })).status).toBe(200)
+  })
+
   it('lets an organizer edit their profile and request verification; admins decide it', async () => {
     const patch = await harness.call<{ data: { profile: OrganizerProfile } }>('PATCH', '/api/v1/me/organizer', {
       cookie: organizer.cookie,

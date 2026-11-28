@@ -137,3 +137,71 @@ hardening pass starts from facts instead of assumptions.
   each attendee permits it; `hidden` attendees become a count. No phone, user id,
   DM body or export exists on the route.
 - **Taxonomy.** Categories and cities are deactivated, never deleted.
+
+## Phase 8 as-built — hardening and verified limits
+
+- **Headers on every response.** `server/utils/security-headers.ts` emits CSP,
+  `x-content-type-options: nosniff`, `referrer-policy`, `permissions-policy`,
+  COOP and CORP. Production adds HSTS (`max-age=31536000; includeSubDomains`) and
+  `x-frame-options: DENY`; non-production omits XFO so the development preview
+  can be framed by its trusted parent, with CSP `frame-ancestors` still enforced.
+  CSP has no `unsafe-inline` or `unsafe-eval` for scripts. Nuxt's inline
+  bootstrap/import-map scripts receive a per-response nonce from the Nitro
+  `render:html` hook; styles allow inline because Nuxt UI emits scoped style
+  blocks.
+- **CSRF/CORS.** `server/middleware/api-origin.ts` rejects mutating `/api/`
+  requests whose `Origin` is not the request origin/`APP_BASE_URL`, whose
+  `Sec-Fetch-Site` is `cross-site`, or whose `Origin` is `null`. No
+  `Access-Control-Allow-Origin` is emitted, so a cross-origin read is blocked by
+  the browser as well. Non-browser clients without either header are unaffected.
+- **Proxy identity.** `x-forwarded-for` is honoured only with
+  `TRUST_PROXY_HEADERS=true` (production Compose sets it; local/direct stays
+  false). The header is still hashed before storage.
+- **Sessions.** `currentAuth` extends the idle deadline and `lastSeenAt` on use
+  (at most one write per hour). Admin sessions are refused after 12 idle hours
+  even though the row's configured deadline is longer.
+- **OTP non-enumeration.** Request always returns `202 { phone, expiresAt,
+  resendAfter }`; no `isNewAccount`, no account-status code, and an SMS is
+  attempted for suspended/deletion-pending numbers too. `verify` discloses the
+  status only after the code is proved.
+- **Password login.** Separate per-phone and per-IP limits; unknown phone,
+  no-password account and suspended account all pay a scrypt verification
+  against a fixed dummy hash before returning the same `401 PASSWORD_INVALID`.
+- **Account deletion side effects.** In one transaction: status →
+  `deletion_pending`, sessions revoked, future confirmed registrations cancelled
+  (`cancelled_by_event`, counter decremented, organizer notified count-only),
+  push subscriptions revoked, organizer profile name/bio/slug removed and page
+  suspended. `pnpm accounts:maintain` anonymizes after 30 days and sweeps old
+  sessions/rate-limit rows; it is a scheduler job, not an in-request promise.
+- **Push SSRF.** Endpoints must be `https:` and on the browser push provider
+  allow-list, enforced on save and again at dispatch. A legacy/forged row is
+  exhausted without a network request.
+- **Crawler boundary.** `/robots.txt` disallows authenticated workspaces;
+  `/sitemap.xml` selects published future events/communities and active
+  organizers. Private pages also carry `x-robots-tag: noindex, nofollow`, and the
+  error page is `noindex`.
+- **Artifact scanning.** `pnpm scan:artifacts` applies the credential-shape rules
+  to the built `.output/` tree (source scan still skips build output by design).
+- **Upload limit.** JSON mutations over 1 MiB are rejected before parsing; media
+  uses the configured 5 MiB image limit plus multipart overhead.
+- **Community abuse.** Post/comment/reaction creation is rate-limited per user
+  (20/h, 60/h, 120/h).
+
+### Verification on this host (2026-10-14)
+
+| Gate | Result |
+|---|---|
+| ESLint + Prettier + strict typecheck | pass |
+| Unit tests | 156 pass (22 files) |
+| Integration tests | 108 pass (11 files) |
+| `ui-check` (server-rendered, no browser) | 137/137 pass |
+| `scan:secrets` + `scan:artifacts` | clean |
+| `config:check`, `compose-check`, `image:check --static-only` | pass / 27 compose checks |
+| production build | pass (client 1.21 MB, 491 kB gzip) |
+| `pnpm audit --prod` | **6 advisories (1 high, 5 moderate)** — release blocker |
+| Docker image build / live MinIO / headless a11y / Lighthouse | **not run** (no daemon, registry or browser) |
+
+No accessibility conformance level is claimed. Static checks cover landmarks,
+headings, skip links, alt text, language/direction, placeholders and focusable
+controls, not a rendered WCAG 2.2 AA audit. No Core Web Vitals field data exists;
+local warm SSR TTFB was 20–90 ms on the seeded development database.

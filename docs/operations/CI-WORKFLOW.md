@@ -19,10 +19,10 @@ Every command it runs is already verified locally:
 
 | Job | Local equivalent | Local result |
 |---|---|---|
-| `verify` | `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build` | all pass |
-| `migrations` | `pnpm test:integration` | 13 tests pass |
+| `verify` | `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build && pnpm scan:artifacts` | all pass |
+| `migrations` | `pnpm test:integration` | 108 tests pass (whole integration suite) |
 | `image` | `docker build` ×2, `docker image inspect`, then `scripts/image-check.ts --runtime-only` | **this job is the one that closes the remaining AC-P1 7/10/11 gap**; it has never run |
-| `compose` (added in Phase 2) | `pnpm compose:check --schema` and `docker compose config` | offline checks pass (26); `docker compose config` needs a Docker CLI |
+| `compose` (added in Phase 2) | `pnpm compose:check --schema` and `docker compose config` | offline checks pass (27); `docker compose config` needs a Docker CLI |
 
 Local evidence that does not need a daemon (run these before pushing):
 
@@ -102,6 +102,9 @@ jobs:
 
       - name: Production build
         run: pnpm build
+
+      - name: Secret scan (built artifacts)
+        run: pnpm scan:artifacts
 
   migrations:
     name: Migration drill (PostgreSQL 18)

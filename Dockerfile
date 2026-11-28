@@ -3,8 +3,10 @@
 # Dorehami application image — ADR-0018 Option C (founder-approved default).
 #
 # Properties required by ADR-0018 / AC-P1 7 and enforced by tests:
-#   * Base images are pinned by digest (see docs/operations/DEPLOYMENT-AND-BACKUP-PLAN.md;
-#     the digest is recorded there and re-verified by the image check in CI).
+#   * The default node image is an exact version tag, never `latest`. A release
+#     build passes `--build-arg NODE_IMAGE=node:<version>-alpine<version>@sha256:…`
+#     so the base layer is digest-pinned; the local default exists so the file can
+#     be built without a registry lookup (see DEPLOYMENT-AND-BACKUP-PLAN.md).
 #   * The build is reproducible from the committed lockfile (`--frozen-lockfile`).
 #   * Only the production dependency graph and the built output reach the final
 #     layer; no source, no dev dependencies, no .env, no secrets.

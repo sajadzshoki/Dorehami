@@ -97,7 +97,9 @@ async function assertEventShape(
     } catch {
       throw validationFailed({ [prefix('onlineUrl')]: 'invalid_url' })
     }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    // A join link is sent to attendees and rendered as an anchor; plain HTTP
+    // would leak the room URL to every network on the path.
+    if (parsed.protocol !== 'https:') {
       throw validationFailed({ [prefix('onlineUrl')]: 'invalid_url' })
     }
   } else if (onlineUrl) {

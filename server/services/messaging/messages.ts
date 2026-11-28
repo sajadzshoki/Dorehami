@@ -62,6 +62,9 @@ export async function hasSharedContext(db: Database, a: string, b: string): Prom
     .limit(1)
   if (community[0]) return true
 
+  // Only an upcoming, still-scheduled occurrence is a live shared context. A
+  // cancelled occurrence or one that already happened must not be a permanent
+  // licence to open a new conversation.
   const registration = await db
     .select({ occurrenceId: eventRegistrations.occurrenceId })
     .from(eventRegistrations)
@@ -71,6 +74,8 @@ export async function hasSharedContext(db: Database, a: string, b: string): Prom
       and(
         inArray(eventRegistrations.userId, [a, b]),
         eq(eventRegistrations.status, 'confirmed'),
+        eq(eventOccurrences.status, 'scheduled'),
+        sql`${eventOccurrences.startsAt} > now()`,
         eq(events.publicationStatus, 'published'),
         isNull(events.deletedAt),
       ),

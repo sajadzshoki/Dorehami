@@ -36,6 +36,7 @@ fails honestly instead of silently using the mock.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (Phase 6). Generate once per deployment with `node -e "console.log(require('web-push').generateVAPIDKeys())"`; subject must be `mailto:` or `https://` | push feature only; all three together | private key **secret**; public key is served by `GET /api/v1/push/config` | push disabled (feature-flagged off), rest of app unaffected. Half a pair or keys without a subject fail validation in every environment |
 | `PUSH_DISPATCH_INTERVAL_SECONDS`, `PUSH_MAX_ATTEMPTS`, `PUSH_TTL_SECONDS` | Outbox worker cadence (5–300, default 30), attempt budget (1–10, default 3) and push-service TTL (60–86400, default 3600) | no | low | defaults used |
 | `AUDIT/LOG_LEVEL` (`LOG_LEVEL`) | Log verbosity | no | low | default `info`; `debug` forbidden in production |
+| `TRUST_PROXY_HEADERS` | Honour `x-forwarded-for` for rate-limit keys. `true` only behind a proxy that **overwrites** the header; production Compose defaults it to `true` | no | medium | default `false`: the socket address is used, so a direct client cannot choose its limiter identity |
 | `DEFAULT_LOCALE` | Entry-locale default (D-09) | no | low | `fa` default |
 | `DEFAULT_TIMEZONE` | Fallback display timezone | no | low | `Asia/Tehran` default |
 | `APP_IMAGE_DIGEST` | Digest of the production app image built by the ADR-0018 selected workflow (standard Dockerfile by default, Option C); deploys pin by digest, never a floating tag | prod: yes | low | deploy tooling refuses to proceed (T-24) |
@@ -52,3 +53,21 @@ worker or `FOR UPDATE SKIP LOCKED` coordination (already used) with an eye on to
 provider throughput. `last_error` stores only a short code, never a provider body.
 
 Rules: secrets via env or Docker secret files outside Git; never in Compose files committed with real values, never in images, never logged; rotation = update env + restart + (for `SESSION_SECRET`) forced session invalidation (all users re-login — accepted, documented consequence); CI scans for accidental secrets (T-19).
+
+
+## Account retention job
+
+Account deletion is a two-step process by design:
+
+1. `DELETE /api/v1/me/account` immediately blocks login, revokes sessions and push
+   subscriptions, cancels future registrations and removes the public organizer
+   identity.
+2. `pnpm accounts:maintain` anonymizes accounts whose `deletion_requested_at` is
+   older than 30 days (clears phone/password/profile/interests, releases the
+   phone) and sweeps expired sessions and rate-limit windows.
+
+Run step 2 from the deployment scheduler at least daily, with the same
+`DATABASE_URL` and `SESSION_SECRET` as the app. It exits non-zero on failure and is
+idempotent. This repository does not run a scheduler itself, so an unscheduled
+deployment keeps accounts in `deletion_pending` — a recorded operational gap, not
+an implied guarantee.

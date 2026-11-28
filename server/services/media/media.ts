@@ -14,7 +14,7 @@
  *    every byte served, so a leaked URL cannot expose another user's asset.
  */
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { imageSize } from 'image-size'
 import type { Database } from '../../utils/db'
 import { apiError, validationFailed } from '../../utils/errors'
@@ -121,7 +121,7 @@ export async function uploadMedia(db: Database, userId: string, input: UploadInp
     const owned = await db
       .select({ id: events.id })
       .from(events)
-      .where(and(eq(events.id, input.eventId), eq(events.organizerId, userId), eq(events.deletedAt, events.deletedAt)))
+      .where(and(eq(events.id, input.eventId), eq(events.organizerId, userId), isNull(events.deletedAt)))
       .limit(1)
     if (!owned[0]) throw apiError(404, 'NOT_FOUND')
   }

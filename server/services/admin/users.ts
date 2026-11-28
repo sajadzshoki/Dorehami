@@ -126,10 +126,8 @@ export async function listAdminUsers(
 }
 
 export async function getAdminUser(db: Database, userId: string): Promise<AdminUserRow> {
-  const rows = await listAdminUsers(db, { pageSize: 1, page: 1 })
-  const found = rows.items.find((item) => item.id === userId)
-  if (found) return found
-  // `listAdminUsers` is filtered by pagination, so a direct lookup is required.
+  // One query, by id. Listing the first page first was both wasteful and wrong
+  // for any user outside it.
   const direct = await db
     .select({
       id: users.id,

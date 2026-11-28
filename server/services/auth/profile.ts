@@ -8,15 +8,27 @@
  * `profile_visibility` says "no". There is no `update(userId)` anywhere.
  */
 import { and, eq, sql } from 'drizzle-orm'
-import type { Database } from '../../utils/db'
-import { userInterests, userProfiles, users, cities, categories, sessions } from '../../../db/schema'
+import { asDatabase, type Database } from '../../utils/db'
+import { categories, cities, organizerProfiles, sessions, userInterests, userProfiles, users } from '../../../db/schema'
 import { apiError, validationFailed } from '../../utils/errors'
 import { resolveCategoryIds, resolveCityId } from '../catalog'
+import { randomUUID } from 'node:crypto'
 import { verifyPassword, hashPassword } from '../../utils/crypto'
 import { normalizePhone } from './phone'
+import { cancelFutureRegistrationsForAccount } from '../events/account-cancellation'
+import { revokeAllPushSubscriptions } from '../push/subscriptions'
 import type { PublicProfile, SelfUser } from './types'
 
 type Visibility = 'public' | 'participants-only' | 'hidden'
+
+/**
+ * A valid scrypt hash of a random value, never a usable password. It exists so
+ * an unknown phone, a phone without a password and a suspended account pay the
+ * same KDF cost as a wrong password; otherwise response time reveals which of
+ * those the caller hit.
+ */
+const TIMING_DUMMY_HASH =
+  'scrypt$32768$8$1$4c85054901376bc17797f566af9ea148$642fdf8278af2d20166982bffba39d9acd260a83957e452c6cadaa2a9c25a31e5e85b261d0587ee48bf705f57daa86036dce27d42fcb6b36939de1b2ea8249b5'
 
 /**
  * Load the full private view of the acting user.
@@ -330,8 +342,14 @@ export async function checkPassword(db: Database, phoneInput: string, password: 
     .where(eq(users.phone, phone))
     .limit(1)
   const row = rows[0]
-  if (!row || !row.passwordHash) return null
-  if (row.status !== 'active') return null
+  if (!row || !row.passwordHash) {
+    await verifyPassword(password, TIMING_DUMMY_HASH)
+    return null
+  }
+  if (row.status !== 'active') {
+    await verifyPassword(password, row.passwordHash)
+    return null
+  }
   if (!(await verifyPassword(password, row.passwordHash))) return null
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, row.id))
   return getSelf(db, row.id)
@@ -384,12 +402,11 @@ export interface DeletionPlan {
 /**
  * Request deletion.
  *
- * Phase 3 has no events/registrations yet, so the consequences are the ones this
- * build can actually honour: sessions end immediately, login is blocked, the
- * phone is released only when anonymization runs, and the profile is hidden from
- * other users from this moment (the public-profile query excludes
- * `deletion_pending`). Anything about events/communities is Phase 4+ and is
- * therefore *not* claimed here.
+ * Consequences this build actually honours: sessions end immediately, login is
+ * blocked, future confirmed registrations are cancelled (releasing capacity and
+ * notifying the organisers without the attendee's identity), the profile is
+ * hidden from other users from this moment, and the phone is released only when
+ * anonymization runs.
  */
 export async function requestAccountDeletion(
   db: Database,
@@ -403,6 +420,24 @@ export async function requestAccountDeletion(
       .where(and(eq(users.id, userId), eq(users.status, 'active')))
       .returning({ id: users.id })
     if (updated.length === 0) throw apiError(409, 'INVALID_STATE_TRANSITION')
+    // Same transaction as the status change: either the account is blocked and
+    // its future seats are released, or neither happened.
+    await cancelFutureRegistrationsForAccount(asDatabase(tx), userId, now)
+    // A deleted account must stop receiving push notifications immediately.
+    await revokeAllPushSubscriptions(asDatabase(tx), userId, now)
+    // The public organizer page must disappear at request time, not thirty days
+    // later: a deletion-pending account is still a person who asked to be gone.
+    await tx
+      .update(organizerProfiles)
+      .set({
+        displayName: '',
+        bio: null,
+        pageSlug: `deleted-${randomUUID()}`,
+        suspendedAt: now,
+        suspendedReason: null,
+        updatedAt: now,
+      })
+      .where(eq(organizerProfiles.userId, userId))
     await tx
       .update(sessions)
       .set({ revokedAt: now, revokedReason: 'account_deletion_requested' })
@@ -443,6 +478,24 @@ export async function anonymizeAccount(db: Database, userId: string, now: Date =
       .update(userProfiles)
       .set({ displayName: '', bio: null, cityId: null, updatedAt: now })
       .where(eq(userProfiles.userId, userId))
+    // An organizer profile is public. Leaving its display name, bio or
+    // verification note behind would keep the person identifiable after the
+    // account is gone, and the old slug would keep resolving.
+    await tx
+      .update(organizerProfiles)
+      .set({
+        displayName: '',
+        bio: null,
+        pageSlug: `deleted-${randomUUID()}`,
+        verificationNote: null,
+        verificationRequestedAt: null,
+        verificationReviewedAt: null,
+        verificationReviewedBy: null,
+        suspendedAt: now,
+        suspendedReason: null,
+        updatedAt: now,
+      })
+      .where(eq(organizerProfiles.userId, userId))
     await tx.delete(userInterests).where(eq(userInterests.userId, userId))
   })
 }

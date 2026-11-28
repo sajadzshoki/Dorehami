@@ -29,6 +29,7 @@ import {
   createSession,
   resolveSession,
   revokeSession,
+  touchSession,
   sessionSecret,
   cookieOptions,
   cookieMaxAge,
@@ -107,7 +108,10 @@ export interface RequestMeta {
  * the socket address.
  */
 export function requestMeta(event: H3Event): RequestMeta {
-  const forwarded = getRequestHeader(event, 'x-forwarded-for')
+  // Behind a proxy, only the first hop is meaningful. Without the explicit
+  // opt-in the socket address is used, because an app that is directly
+  // reachable would otherwise let a caller pick its own rate-limit key.
+  const forwarded = getAppConfig().trustProxyHeaders ? getRequestHeader(event, 'x-forwarded-for') : undefined
   const ip = (forwarded?.split(',')[0]?.trim() || event.node.req.socket.remoteAddress || 'unknown').slice(0, 64)
   const userAgent = (getRequestHeader(event, 'user-agent') ?? '').slice(0, 400)
   const header = getRequestHeader(event, 'x-dorehami-locale')
@@ -226,7 +230,14 @@ export async function currentAuth(event: H3Event): Promise<AuthenticatedRequest 
   if (!token) return null
   const current = config()
   if (!current.sessionSecret) return null
-  return resolveSession(database(), current, token)
+  const db = database()
+  const auth = await resolveSession(db, current, token)
+  if (!auth) return null
+  // Sliding idle: a session that is used stays alive, and `lastSeenAt` moves
+  // with it. Failures here must not turn a valid request into a 500; the token
+  // has already been verified, and the next request will try again.
+  await touchSession(db, current, auth).catch(() => undefined)
+  return auth
 }
 
 /** Require a live session; throws the standard 401 otherwise. */

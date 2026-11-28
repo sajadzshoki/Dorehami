@@ -33,7 +33,7 @@ useSeoMeta({
   description: () => organizer.value.bio ?? t('meta.organizer.description'),
   ogTitle: () => organizer.value.displayName,
   ogDescription: () => organizer.value.bio ?? t('meta.organizer.description'),
-  robots: 'index, follow',
+  robots: () => (organizer.value ? 'index, follow' : 'noindex, follow'),
 })
 </script>
 

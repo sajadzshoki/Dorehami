@@ -2,7 +2,8 @@
  * POST /api/v1/auth/password — password login (optional path, ADR-0005).
  *
  * Three properties:
- *  - rate-limited per phone+IP exactly like OTP verification;
+ *  - rate-limited per phone and per IP independently, so neither a single
+ *    address nor a rotating pool of addresses turns into an unlimited oracle;
  *  - the same answer (`401 PASSWORD_INVALID`) for an unknown phone, a phone with
  *    no password set and a wrong password, so it cannot enumerate accounts;
  *  - a suspended or deletion-pending account is refused before the hash is even
@@ -39,9 +40,15 @@ export default defineEventHandler(async (event) =>
     if (!phone) throw apiError(401, 'PASSWORD_INVALID')
 
     await enforceLimit(db, secret, {
-      bucket: 'password:login',
-      key: `${phone}:${meta.ip}`,
+      bucket: 'password:login:phone',
+      key: phone,
       limit: config.otpMaxAttempts,
+      windowSeconds: config.rateLimitWindowSeconds,
+    })
+    await enforceLimit(db, secret, {
+      bucket: 'password:login:ip',
+      key: meta.ip,
+      limit: Math.max(config.otpMaxPerIpPerHour, 20),
       windowSeconds: config.rateLimitWindowSeconds,
     })
 

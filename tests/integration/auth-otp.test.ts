@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq, sql } from 'drizzle-orm'
-import { otpChallenges, users } from '../../db/schema'
+import { auditLogs, otpChallenges, users } from '../../db/schema'
 import { createHarness, type Harness } from './support/auth-harness'
 import { startTestDatabaseServer, type TestDatabaseServer } from '../support/pg-server'
 import { runMigrations } from '../support/run-migrations'
@@ -63,6 +63,19 @@ describe('OTP authentication', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]?.codeHash).not.toContain(code as string)
     expect(rows[0]?.attempts).toBe(0)
+  })
+
+  it('does not put the phone number or an IP hash in the audit trail', async () => {
+    const response = await harness.call('POST', '/api/v1/auth/otp/request', {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+      body: { phone: PHONE },
+    })
+    expect(response.status).toBe(202)
+    const rows = await harness.db.select().from(auditLogs).where(eq(auditLogs.action, 'auth.otp.requested'))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.targetId).toBeNull()
+    expect(JSON.stringify(rows[0])).not.toContain('09121234567')
+    expect(JSON.stringify(rows[0])).not.toContain('+989121234567')
   })
 
   it('completes sign-in: verify issues a session cookie and creates the account', async () => {
@@ -177,11 +190,15 @@ describe('OTP authentication', () => {
     const sms = createMockProvider()
     const deps = { db: harness.db, config, sms, logger: pino({ level: 'silent' }), brandName: 'Dorehami' }
     // The limit is per phone per window; walk past it with the cooldown bypassed by
-    // advancing the clock, which is what a real attacker cannot do.
-    let now = new Date()
+    // advancing the clock, which is what a real attacker cannot do. Anchor the
+    // clock at the start of the current window so the loop cannot straddle an hour
+    // boundary and make the test flaky.
+    const windowMs = config.rateLimitWindowSeconds * 1000
+    const anchor = Math.floor(Date.now() / windowMs) * windowMs + 60_000
+    let now = new Date(anchor)
     let limited = false
     for (let attempt = 0; attempt < config.otpMaxPerPhonePerHour + 2; attempt += 1) {
-      now = new Date(now.getTime() + (config.otpResendCooldownSeconds + 1) * 1000)
+      now = attempt === 0 ? now : new Date(now.getTime() + (config.otpResendCooldownSeconds + 1) * 1000)
       try {
         await requestOtp(deps, { phone: PHONE, ip: `198.51.100.${attempt}`, locale: 'fa', now })
       } catch (error) {
@@ -219,29 +236,41 @@ describe('OTP authentication', () => {
     expect(response.body.data.phone).toBe('+989121234567')
   })
 
-  it('refuses to send a code or sign in a suspended account', async () => {
+  it('does not reveal a suspended account at request time, only after the code is proved', async () => {
     const { code } = await requestCode()
     await harness.call('POST', '/api/v1/auth/otp/verify', { body: { phone: PHONE, code } })
     await harness.db.update(users).set({ status: 'suspended' }).where(eq(users.phone, '+989121234567'))
 
-    // A brand-new challenge is refused outright…
-    await harness.db.execute(sql`truncate table otp_challenges`)
-    const blocked = await harness.call<{ error: { code: string } }>('POST', '/api/v1/auth/otp/request', {
-      body: { phone: PHONE },
-    })
-    expect(blocked.status).toBe(403)
-    expect(blocked.body.error.code).toBe('ACCOUNT_SUSPENDED')
-
-    // …and a code issued before the suspension cannot finish the sign-in either.
+    // The request endpoint answers exactly like an unknown number: same status,
+    // same shape, no `isNewAccount`, no account-status code. The SMS is still
+    // attempted, because a different answer would itself be the oracle.
     await harness.db.execute(sql`truncate table otp_challenges, rate_limits`)
-    await harness.db.update(users).set({ status: 'active' }).where(eq(users.phone, '+989121234567'))
-    const issued = await requestCode()
-    await harness.db.update(users).set({ status: 'suspended' }).where(eq(users.phone, '+989121234567'))
+    const blocked = await harness.call<{ data: { phone: string; expiresAt: string; resendAfter: number } }>(
+      'POST',
+      '/api/v1/auth/otp/request',
+      { body: { phone: PHONE } },
+    )
+    expect(blocked.status).toBe(202)
+    expect(Object.keys(blocked.body.data).sort()).toEqual(['expiresAt', 'phone', 'resendAfter'])
+    const issued = harness.lastCode('+989121234567')
+    expect(issued).toMatch(/^\d{6}$/)
+
+    // Only after proving control of the number is the status disclosed.
     const verify = await harness.call<{ error: { code: string } }>('POST', '/api/v1/auth/otp/verify', {
-      body: { phone: PHONE, code: issued.code },
+      body: { phone: PHONE, code: issued },
     })
     expect(verify.status).toBe(403)
     expect(verify.body.error.code).toBe('ACCOUNT_SUSPENDED')
     expect(verify.cookies['dorehami_session']).toBeUndefined()
+  })
+
+  it('returns the same request shape for a known and an unknown number', async () => {
+    const known = await requestCode()
+    expect(known.status).toBe(202)
+    await harness.db.execute(sql`truncate table otp_challenges, rate_limits`)
+    const unknown = await harness.call('POST', '/api/v1/auth/otp/request', { body: { phone: '09129999999' } })
+    expect(unknown.status).toBe(202)
+    expect(unknown.body).toHaveProperty('data.resendAfter')
+    expect(JSON.stringify(unknown.body)).not.toContain('isNewAccount')
   })
 })

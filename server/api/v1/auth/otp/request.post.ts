@@ -41,9 +41,10 @@ export default defineEventHandler(async (event) =>
     await record(database(), {
       action: 'auth.otp.requested',
       targetType: 'phone',
-      // The number itself is not written to the audit log.
-      targetId: ipHash(meta),
-      metadata: { isNewAccount: result.isNewAccount, locale },
+      // Neither the number nor a derived IP identifier is written here: the
+      // admin audit view must not become a way to correlate sign-in attempts.
+      targetId: null,
+      metadata: { locale },
       ipHash: ipHash(meta),
     })
 

@@ -23,6 +23,13 @@ import type { AuthenticatedRequest, IssuedSession } from './types'
 export const SESSION_COOKIE = 'dorehami_session'
 /** Absolute ceiling on a *possible* cookie age; the row decides real validity. */
 const MAX_COOKIE_AGE_SECONDS = 90 * 24 * 60 * 60
+/**
+ * Admin sessions get a shorter idle window than a normal member's 30 days.
+ * This is an application-level check, not a cookie lifetime: the row still
+ * carries the configured deadline, but resolution refuses an admin row whose
+ * last touch is older than this.
+ */
+export const ADMIN_IDLE_MS = 12 * 60 * 60 * 1000
 
 export function sessionSecret(config: AppConfig): string {
   if (!config.sessionSecret) {
@@ -119,6 +126,7 @@ export async function resolveSession(
       userId: users.id,
       status: users.status,
       isPlatformAdmin: users.isPlatformAdmin,
+      lastSeenAt: sessions.lastSeenAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -134,6 +142,7 @@ export async function resolveSession(
   if (row.idleExpiresAt.getTime() <= now.getTime()) return null
   if (row.expiresAt.getTime() <= now.getTime()) return null
   if (row.status !== 'active') return null
+  if (row.isPlatformAdmin && now.getTime() - row.lastSeenAt.getTime() > ADMIN_IDLE_MS) return null
 
   return {
     user: { id: row.userId, status: row.status, isPlatformAdmin: row.isPlatformAdmin },

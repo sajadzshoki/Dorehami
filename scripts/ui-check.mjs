@@ -80,6 +80,65 @@ for (const locale of ['fa', 'en']) {
   }
 }
 
+// ---- security headers and crawler contract -------------------------------
+const secureHome = await fetch(`${BASE}/fa`)
+const secureHeaders = secureHome.headers
+const secureHtml = await secureHome.text()
+record(
+  'response carries a content security policy',
+  (secureHeaders.get('content-security-policy') ?? '').includes("default-src 'self'"),
+  secureHeaders.get('content-security-policy')?.slice(0, 60) ?? 'missing',
+)
+record(
+  'response carries framing and sniffing defences',
+  (secureHeaders.get('content-security-policy') ?? '').includes('frame-ancestors') &&
+    secureHeaders.get('x-content-type-options') === 'nosniff' &&
+    Boolean(secureHeaders.get('referrer-policy')),
+  `frame-ancestors + ${secureHeaders.get('x-content-type-options')}`,
+)
+
+const inlineScripts = [...secureHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/gi)].map((match) => match[0])
+record(
+  'every inline bootstrap script carries the CSP nonce',
+  inlineScripts.length > 0 &&
+    inlineScripts.every((tag) => /\bnonce="[^"]+"/.test(tag)) &&
+    (secureHeaders.get('content-security-policy') ?? '').includes('nonce-'),
+  `${inlineScripts.length} inline script(s)`,
+)
+
+const crossSite = await fetch(`${BASE}/api/v1/auth/otp/request`, {
+  method: 'POST',
+  headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+  body: JSON.stringify({ phone: '09120000000' }),
+})
+record('cross-site API mutation is refused', crossSite.status === 403, `status ${crossSite.status}`)
+
+const robots = await fetch(`${BASE}/robots.txt`)
+const robotsText = robots.status === 200 ? await robots.text() : ''
+record(
+  '/robots.txt disallows private workspaces and points at the sitemap',
+  robots.status === 200 && robotsText.includes('Disallow: /fa/admin') && robotsText.includes('Sitemap:'),
+  `status ${robots.status}`,
+)
+
+const sitemap = await fetch(`${BASE}/sitemap.xml`)
+const sitemapText = sitemap.status === 200 ? await sitemap.text() : ''
+record(
+  '/sitemap.xml lists public pages and never an admin route',
+  sitemap.status === 200 &&
+    (sitemap.headers.get('content-type') ?? '').includes('xml') &&
+    sitemapText.includes('/fa/events/rooftop-tea') &&
+    !sitemapText.includes('/admin'),
+  `status ${sitemap.status}, ${sitemapText.length} bytes`,
+)
+
+const privateWorkspacePage = await fetch(`${BASE}/fa/admin`)
+record(
+  'private page responds with x-robots-tag noindex',
+  (privateWorkspacePage.headers.get('x-robots-tag') ?? '').includes('noindex'),
+  privateWorkspacePage.headers.get('x-robots-tag') ?? 'missing',
+)
+
 // The prefix strategy negotiates a bare URL to the default locale.
 const root = await get('/')
 record(
