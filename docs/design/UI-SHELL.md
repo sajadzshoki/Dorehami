@@ -1,11 +1,17 @@
-# Application Shell & Component Library — Dorehami
+# Application Shell, Pages & Component Library — Dorehami
 
-Phase 2 deliverable: the visual language (tokens), the reusable component layer,
-and the two shells — public and authenticated. Product features are explicitly
-**not** part of this build; the shells are real, working chrome around empty
-content, and they say so instead of faking data.
+Phase 2 delivered the visual language (tokens), the component layer, and the two
+shells. The **UI Redesign phase** rebuilt the surfaces on top of that foundation:
+a `#ff3030` identity, a Persian-first discovery experience, real photography, and
+a component set rich enough that every page has its own composition.
 
-- Tokens, type, and contrast rules: [DESIGN-TOKENS](DESIGN-TOKENS.md)
+Product features are still explicitly **not** part of this build. Where a real
+product would list data, the redesign renders a **clearly-labelled sample set**
+(`app/data/events.ts`) so the interface can be designed and reviewed against
+realistic content. Nothing is fetched, persisted, or sent to the API; replacing
+the sample set with real data is a composable swap, not a rewrite.
+
+- Tokens, type, contrast, imagery pipeline: [DESIGN-TOKENS](DESIGN-TOKENS.md)
 - Locale routing and date policy: [I18N-AND-DATE](../architecture/I18N-AND-DATE.md)
 - Brand configuration: [ADR-0019](../decisions/ADR-0019-brand-configuration.md)
 
@@ -14,113 +20,150 @@ content, and they say so instead of faking data.
 Every page exists in both locales (`/fa/…`, `/en/…`); a bare URL redirects to the
 negotiated locale (`fa` by default, cookie first, then `Accept-Language`).
 
-| Route | Purpose | Shell |
-|---|---|---|
-| `/` | Home: promise, two real destinations, honest "no events yet" state | public |
-| `/discover` | Discovery shell with working filters (city, category, time, format) | public |
-| `/calendar` | Month grid — **Jalali in fa, Gregorian in en**, real month navigation | public |
-| `/communities` | Empty state explaining that communities arrive later | public |
-| `/about` | Positioning and working principles | public |
-| `/help` | FAQ on native `<details>` (works without JS) | public |
-| `/design` | Living design guide: every component, both themes | public |
-| `/app` | Authenticated shell preview — overview | app |
-| `/app/preferences` | Working language + theme preferences | app |
+| Route | Composition | Shell |
+| --- | --- | --- |
+| `/` | Discovery homepage: hero + live event card, featured row, category grid, horizontal rail, online/community split, dark “how it works” band, editorial close | public |
+| `/discover` | Sticky search, category chip rail, desktop filter column, mosaic results (first card larger), skeleton/empty states | public |
+| `/calendar` | Month grid (Jalali fa / Gregorian en) with per-day category dots, day panel, monthly pick | public |
+| `/events/[id]` | Full-bleed photo header, facts grid, host strip, community link, sticky booking panel, similar events | public |
+| `/communities` | Featured community block, searchable/sortable directory of circular marks | public |
+| `/communities/[id]` | Cover with overlapping mark, upcoming events as wide rows, member and related panels | public |
+| `/about` | Editorial: one large portrait crop, typographic promise, numbered principles | public |
+| `/help` | FAQ on native `<details>` + sticky help panel | public |
+| `/design` | Living guide: brand, categories, cards, every component, both themes | public |
+| `/app` | Signed-in overview preview: next event, upcoming rows, saved list | app |
+| `/app/preferences` | Working language + theme preferences, profile note | app |
+
+Unknown event or community ids throw a 404 through the error boundary.
 
 `/app` is a **shell preview**, not authentication: there is no login, no session,
-no user data, and the page says so in visible copy. Auth is Phase 3.
+no user data, and the page says so in visible copy. Auth is a later phase.
 
 ## 2. Layouts
 
 **Public (`app/layouts/default.vue`)**
 
 - Skip link → `#main-content`; `<main>` is the single content landmark.
-- Sticky header: wordmark, five destinations, language switcher, theme toggle,
-  shell-preview link, mobile menu button (a disclosure with `aria-expanded` and
-  `aria-controls`).
-- Mobile bottom tab bar (`AppBottomNav`) with the three primary destinations,
-  64 px targets, safe-area padding; hidden from `md` up, where the header nav
-  takes over — the two are never visible at the same time.
-- Footer: brand, honest scope note, two link groups, theme-agnostic copyright.
+- Sticky, translucent header: wordmark (two overlapping rings), desktop pill search
+  that submits to `/discover?q=…`, five destinations with an active underline,
+  language switcher, theme toggle, shell-preview link, and a mobile disclosure with
+  its own search field.
+- Mobile bottom tab bar (`AppBottomNav`) with **four** destinations — discover,
+  calendar, communities, my events — 68 px targets, safe-area padding, and a soft
+  brand pill behind the active icon. Hidden from `md` up, where the header nav takes
+  over; the two are never visible at once.
+- Footer: brand, tagline, the honest scope note, two link groups.
 - One toast region (`AppToaster`), polite live region.
 
 **Authenticated (`app/layouts/app.vue`)**
 
-- Compact top bar (wordmark, "Preview" badge, language, theme, back to site).
-- Desktop sidebar with the two account sections; mobile bottom tabs (two sections
-  + back to site).
+- Compact top bar (wordmark, “Preview” badge, language, theme, back to site, avatar).
+- Desktop sidebar with the two account sections; mobile bottom tabs (two sections +
+  back to site).
 - An informational alert states that this is a shell preview and that nothing is
-  read or stored.
-- `noindex` on both app pages.
+  read or stored. `noindex` on both app pages.
 
 ## 3. Component library
 
-All components live in `app/components/ui/` and are auto-imported with the `Ui`
-prefix (`UiAppButton`, `UiAppDialog`, …); layout components use the `Layout`
-prefix. Nothing depends on Nuxt UI's components — the library is ours, on top of
-Tailwind v4 utilities generated from our tokens.
+Components live in `app/components/ui/` and are auto-imported with the `Ui` prefix
+(`UiAppButton`, `UiAppEventCard`, …); layout components use `Layout`. Beware the
+directory-prefix trap: `ui/AppIcon.vue` is `UiAppIcon`, `layout/AppLogo.vue` is
+`LayoutAppLogo`, and an unmatched tag renders `<!---->` with no build warning.
+
+**Media and identity**
 
 | Component | Notes |
-|---|---|
-| `AppButton` | `<button>`, `<NuxtLink>` or `<a>` depending on `to`/`href`; variants primary/secondary/ghost/danger; sizes; loading and disabled states; never a clickable `div` |
-| `AppInput` | Label always associated; hint and error wired via `aria-describedby`; `aria-invalid`; error announced with `role="alert"`; optional clear button |
-| `AppSelect` | Native `<select>` — platform keyboard and mobile behaviour kept |
-| `AppDialog` | Native `<dialog>` + `showModal()`: focus trap, Escape, inert background, top layer; only adds naming and state sync |
-| `AppDropdown` | WAI-ARIA menu-button: arrows, Home/End, Escape restores focus, outside pointer-down dismisses |
-| `AppTabs` | ARIA tabs: roving tabindex, arrow keys follow reading direction (RTL flips), Home/End |
-| `AppBadge` | Status chips; the label always carries the meaning, colour is secondary |
-| `AppAvatar` | Deterministic initials fallback; announced once; no broken images |
-| `AppSkeleton` | `aria-hidden` shimmer; the surrounding region carries the live status |
-| `AppAlert` | info/success/warning/danger → `role="status"` or `role="alert"`; optional dismiss |
-| `AppToaster` | Queue in `useAppToast()`; auto-dismiss pauses on hover/focus; polite region |
-| `AppEmptyState` | Explains the emptiness and offers the next real action |
-| `AppErrorState` | Reusable error surface with a status code and a real way back |
-| `AppThemeToggle` | Cycles light → dark → system; label names the current state |
-| `AppLocaleSwitcher` | Real links with `hreflang`, pointing at the equivalent page |
-| `AppIcon` | Local 18-glyph set; decorative by default, named on request |
+| --- | --- |
+| `AppImage` | Reads the generated manifest, emits `srcset`/`sizes`, owns the aspect ratio (no layout shift), lazy by default, optional zoom and scrim; falls back to the largest available crop |
+| `AppDateBadge` | Weekday / day / month block with four tones (solid, soft, paper, ink) and a `<time datetime>`; size-aware |
+| `AppCategoryChip` | Icon + label + the category's hue; colour is never the only signal |
+| `AppCommunityMark` | Circular photo when one exists, otherwise a deterministic monogram in a category hue |
 
-Loading and error boundaries: `app/components/AppLoadingShell.vue` (one polite
-live region, not a screenful of announcements) and `app/error.vue` (root error
-boundary for 404 and 500, locale-aware, `noindex`).
+**Composition**
 
-## 4. Accessibility decisions
+| Component | Notes |
+| --- | --- |
+| `AppEventCard` | Three compositions: `portrait` (tall photo), `wide` (photo beside details), `compact` (date badge, no photo) |
+| `AppSectionHeader` | Title, hint, “see all”, and optional rail arrows that follow reading direction |
+| `AppRail` | Scroll-snapping horizontal rail, keyboard scrollable, RTL-aware arrows |
+| `AppFilterChips` | Single-select chips with roving arrow keys and `aria-pressed` |
+
+**Controls and feedback**
+
+| Component | Notes |
+| --- | --- |
+| `AppButton` | `<button>`, `<NuxtLink>` or `<a>` by `to`/`href`; primary/secondary/ghost/danger; press scale; never a clickable `div` |
+| `AppInput` | Label always associated; hint/error via `aria-describedby`; error announced with `role="alert"` |
+| `AppSelect` | Native `<select>` — platform keyboard and mobile pickers kept; optional hidden label |
+| `AppDialog` | Native `<dialog>` + `showModal()`: focus trap, Escape, inert background |
+| `AppDropdown` | WAI-ARIA menu-button: arrows, Home/End, Escape restores focus |
+| `AppTabs` | ARIA tabs; arrow keys follow reading direction |
+| `AppBadge` / `AppAlert` | Status colour + label; alerts map to `role="status"` or `role="alert"` |
+| `AppAvatar` | Deterministic initials fallback, optional ring for photography |
+| `AppSkeleton` / `AppToaster` | `aria-hidden` shimmer; queued toasts that pause on hover/focus |
+| `AppEmptyState` / `AppErrorState` | Explain the state and offer a real next action |
+| `AppThemeToggle` / `AppLocaleSwitcher` | Light → dark → system; real locale links with `hreflang` |
+| `AppIcon` | One set: `@tabler/icons-vue`, 24px grid, uniform 1.75 stroke, ~70 named glyphs with filled variants for selected states |
+
+Loading and error boundaries: `app/components/AppLoadingShell.vue` (one polite live
+region) and `app/error.vue` (root boundary for 404 and 500, locale-aware,
+`noindex`).
+
+## 4. Design decisions worth knowing
+
+- **One photo, one place.** The homepage is a running order: an event appears once,
+  and the next section continues from there. `ui:check` asserts that no page repeats
+  a media source.
+- **Not every section is a card grid.** Feature rows, horizontal rails, compact
+  lists, editorial panels, a dark band, and circular community marks alternate
+  deliberately. Card radius, date-badge tone, and image crop change by context.
+- **Mobile-first composition.** The bottom nav is the primary navigation; rails are
+  draggable; the filter column collapses into a disclosure; the booking panel is the
+  only sticky element on an event page, and only from `lg` up.
+- **Motion is small and purposeful.** 120–420 ms; hover lift on cards, image zoom,
+  arrow nudge, chip colour, disclosure slide, route cross-fade. All of it collapses
+  under `prefers-reduced-motion`.
+
+## 5. Accessibility decisions
 
 - One global `:focus-visible` treatment (2 px outline, 2 px offset, token colour
-  with ≥3:1 against both themes).
+  with ≥ 3:1 against both themes).
 - Semantic landmarks in every shell: `<header>`, `<nav aria-label>`, `<main>`,
   `<footer>`; exactly one `<h1>` per page.
 - Keyboard: skip link, disclosure menu, menu-button, tabs, dialog, native select,
-  native `<details>` FAQ.
-- Reduced motion: `prefers-reduced-motion` collapses all durations to 1 ms and
-  disables transforms and smooth scrolling; animations are limited to a skeleton
-  sweep and 120–260 ms colour/opacity transitions.
-- Direction: no physical `left/right` utilities for layout; logical properties
-  (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) mirror automatically. Arrows in
-  calendar navigation flip with the locale.
-- Persian digits and date rendering come from `Intl`; code and identifiers use
-  `direction: ltr; unicode-bidi: isolate` so they never reorder inside RTL text.
-- `dir="auto"` is the rule for user-generated content in later phases (title in
-  the design guide already documents it).
+  native `<details>` FAQ, horizontally scrollable rails (`tabindex="0"` + label).
+- Direction: no physical `left/right` layout utilities; logical properties
+  (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) mirror automatically. Calendar
+  arrows, rail arrows and “see all” chevrons flip with the locale.
+- Persian digits and dates come from `Intl`; code and identifiers use
+  `direction: ltr; unicode-bidi: isolate`.
+- No emoji anywhere in the interface; every icon is an SVG from one library.
 
-## 5. Verification
+## 6. Verification
 
-`pnpm check` and the shell-specific suites:
+`pnpm check` plus the shell-specific suites:
 
 | Command | What it proves |
-|---|---|
-| `pnpm tokens:check` | Tokens resolve in both themes; 18 colour pairs meet WCAG 2.2 AA; brand config matches the CSS tokens; locale files have identical keys and placeholders; no copied Persian strings |
-| `pnpm test:unit` | Date/calendar logic: Nowruz boundary, Jalali leap years, month lengths, grid alignment (Sat/Sun week starts), Persian digits, month rollover |
-| `pnpm ui:check` (production build) | 44 assertions over both locales: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link per page, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary |
+| --- | --- |
+| `pnpm tokens:check` | Tokens resolve in both themes; **21 colour pairs per theme** meet WCAG 2.2 AA; `--brand` is exactly `#ff3030` and the fill is the AA step; brand config matches the CSS; locale files have identical keys and placeholders; no copied Persian strings |
+| `pnpm test:unit` | Date/calendar logic: Nowruz boundary, Jalali leap years, month lengths, grid alignment, Persian digits, month rollover |
+| `pnpm test:integration` | Database and migration behaviour (unchanged by the redesign) |
+| `pnpm ui:check` | **70 assertions** over both locales and 12 routes: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary, `#ff3030` in the shipped CSS, responsive and **non-repeated** local imagery, server-rendered discovery results, layout variety, no emoji, no untranslated English on Persian pages, and no utility class the shipped stylesheet fails to define |
 
-`pnpm ui:check` needs a running build:
+`pnpm ui:check` needs a running production build:
 
 ```bash
 pnpm build && node .output/server/index.mjs &
 node scripts/ui-check.mjs
 ```
 
-## 6. Deliberately not built
+There is no headless browser in this environment, so the suite asserts the
+server-rendered HTML and the shipped CSS rather than screenshots. Visual review is
+done against the live preview; the checks are what must stay green.
 
-No authentication, sessions, profiles, events, communities, messaging,
-notifications, API business logic, or product-domain tables. The pages contain no
-fabricated event content: where a real product would list data, the shell shows an
-empty state that explains why and what happens next.
+## 7. Deliberately not built
+
+No authentication, sessions, profiles, events persistence, communities,
+messaging, notifications, API business logic, or product-domain tables. The sample
+events and communities are presentational data with invented names; they are
+replaced by real API data in the phase that owns events.

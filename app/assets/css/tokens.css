@@ -2,33 +2,66 @@
    Dorehami design tokens — the single source of truth.
    Documented in docs/design/DESIGN-TOKENS.md; verified by scripts/token-check.mjs.
    Never hardcode a hex value in a component: use the semantic tokens below.
+
+   Identity: vivid red (#ff3030) as the brand colour, on a clean neutral canvas,
+   with a small set of supporting hues that give categories and communities their
+   own identity. Light is the primary theme; dark is derived from the same hues.
    ========================================================================== */
 
 :root {
-  /* ---- primitive palette -------------------------------------------------- */
-  --palette-coral-50: #fdf1ec;
-  --palette-coral-100: #fadfd3;
-  --palette-coral-300: #f2a98d;
-  --palette-coral-500: #e56c43;
-  --palette-coral-600: #c8542e;
-  --palette-coral-700: #a8451f;
-  --palette-green-50: #eef2ef;
-  --palette-green-100: #dce5df;
-  --palette-green-400: #7e9c8f;
-  --palette-green-700: #2f4a40;
-  --palette-green-800: #253d35;
-  --palette-green-900: #1a2c26;
-  --palette-sand-50: #fbf9f4;
-  --palette-sand-100: #f7f4ed;
-  --palette-sand-200: #ede8dc;
-  --palette-sand-300: #dcd5c6;
-  /* Sand 400 is the minimum step that clears 3:1 on both light surfaces. */
-  --palette-sand-400: #8e8069;
-  --palette-ink-600: #5a625c;
-  --palette-ink-700: #3d443e;
-  --palette-ink-900: #252925;
-  --palette-ink-950: #141917;
+  /* ---- brand -------------------------------------------------------------
+     #ff3030 is the brand colour exactly as specified. White text on it measures
+     3.67:1, which is below AA for body-size labels, so interactive *fills* use
+     the 700 step (5.74:1) and #ff3030 is reserved for identity, large display
+     type, and decoration where the contrast rules allow it. */
+  --palette-brand: #ff3030;
+  --palette-brand-200: #ffc9c9;
+  --palette-brand-300: #ffa8a8;
+  --palette-brand-400: #ff6b6b;
+  --palette-brand-500: #ff4444;
+  --palette-brand-600: #ea2a2a;
+  --palette-brand-700: #c81e1e;
+  --palette-brand-800: #a31717;
+  --palette-brand-50: #fff1f1;
+  --palette-brand-100: #ffe0e0;
+
+  /* ---- supporting hues (categories, communities, editorial variety) ------ */
+  --palette-amber-100: #fff3e0;
+  --palette-amber-500: #f5a524;
+  --palette-amber-700: #8f5200;
+  --palette-teal-100: #e3f4f7;
+  --palette-teal-500: #12b3a6;
+  --palette-teal-700: #0b6b7d;
+  --palette-indigo-100: #f1ecfe;
+  --palette-indigo-500: #5b5bd6;
+  --palette-indigo-700: #6d4bd8;
+  --palette-pink-100: #fdeaf3;
+  --palette-pink-500: #e64980;
+  --palette-pink-700: #b9236c;
+  --palette-green-100: #e7f6ec;
+  --palette-green-500: #2f9e44;
+  --palette-green-700: #14743a;
+  --palette-blue-100: #e8f0fe;
+  --palette-blue-500: #2f6fed;
+  --palette-blue-700: #1d64d8;
+  --palette-orange-100: #fff1e6;
+  --palette-orange-500: #ff7a1a;
+  --palette-orange-700: #b23c0a;
+
+  /* ---- neutrals ---------------------------------------------------------- */
   --palette-white: #ffffff;
+  --palette-neutral-25: #fbfbfc;
+  --palette-neutral-50: #f7f7f9;
+  --palette-neutral-100: #eff1f4;
+  --palette-neutral-200: #e3e6eb;
+  --palette-neutral-300: #d0d5dd;
+  --palette-neutral-400: #8b94a3;
+  --palette-neutral-500: #6b7482;
+  --palette-neutral-600: #5b6472;
+  --palette-neutral-700: #363d49;
+  --palette-neutral-800: #232935;
+  --palette-neutral-900: #161a21;
+  --palette-neutral-950: #101319;
 
   /* ---- typography -------------------------------------------------------- */
   --font-sans: 'Inter Variable', 'Vazirmatn Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -44,9 +77,10 @@
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
   --text-4xl: 2.25rem;
-  --text-display: 2.75rem;
+  --text-5xl: 3rem;
+  --text-display: 3.5rem;
 
-  --leading-tight: 1.2;
+  --leading-tight: 1.15;
   --leading-snug: 1.4;
   --leading-normal: 1.65;
 
@@ -54,8 +88,9 @@
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
+  --weight-black: 800;
 
-  --tracking-tight: -0.012em;
+  --tracking-tight: -0.015em;
   --tracking-wide: 0.04em;
 
   /* ---- spacing (4px scale) ---------------------------------------------- */
@@ -76,135 +111,208 @@
   --space-13: 5rem;
   --space-14: 6rem;
 
-  /* ---- radius ----------------------------------------------------------- */
+  /* ---- radius ------------------------------------------------------------
+     Deliberately varied: pills for chips and filters, 28px for editorial
+     panels, 20px for cards, 14px for compact rows, a soft squircle for images. */
   --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
   --radius-pill: 999px;
 
   /* ---- motion ----------------------------------------------------------- */
   --duration-fast: 120ms;
   --duration-base: 180ms;
-  --duration-slow: 260ms;
+  --duration-slow: 280ms;
+  --duration-slower: 420ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 
   /* ---- layout ----------------------------------------------------------- */
-  --layout-max: 1200px;
+  --layout-max: 1240px;
   --layout-gutter: clamp(1rem, 4vw, 2.5rem);
-  --layout-header: 64px;
-  --layout-bottom-nav: 64px;
+  --layout-header: 72px;
+  --layout-bottom-nav: 68px;
   --layout-measure: 68ch;
 
   /* ======== semantic layer — light theme (default) ======================== */
   color-scheme: light;
 
-  --surface-canvas: var(--palette-sand-100);
-  --surface-raised: var(--palette-white);
-  --surface-sunken: var(--palette-sand-200);
-  --surface-accent-soft: var(--palette-coral-50);
-  --surface-inverse: var(--palette-green-800);
+  /* brand */
+  --brand: var(--palette-brand);
+  --brand-strong: var(--palette-brand-700);
+  --brand-strong-hover: var(--palette-brand-800);
+  --brand-soft: var(--palette-brand-50);
+  --brand-tint: var(--palette-brand-100);
+  --brand-on: var(--palette-white);
 
-  --text-primary: var(--palette-ink-900);
-  --text-secondary: var(--palette-ink-700);
-  --text-muted: var(--palette-ink-600);
-  --text-inverse: var(--palette-sand-50);
-  --text-link: var(--palette-coral-700);
+  /* surfaces */
+  --surface-canvas: var(--palette-neutral-50);
+  --surface-raised: var(--palette-white);
+  --surface-sunken: var(--palette-neutral-100);
+  --surface-accent-soft: var(--palette-brand-50);
+  --surface-inverse: var(--palette-neutral-900);
+  --surface-inverse-raised: var(--palette-neutral-800);
+  --surface-warm: #fff8ef;
+
+  /* text */
+  --text-primary: var(--palette-neutral-900);
+  --text-secondary: var(--palette-neutral-700);
+  --text-muted: var(--palette-neutral-600);
+  --text-subtle: var(--palette-neutral-500);
+  --text-inverse: var(--palette-neutral-50);
+  --text-on-inverse-muted: #c3cad5;
+  --text-link: var(--palette-brand-700);
   --text-on-accent: var(--palette-white);
 
-  --accent: var(--palette-coral-700);
-  --accent-hover: #803315;
+  /* actions */
+  --accent: var(--palette-brand-700);
+  --accent-hover: var(--palette-brand-800);
   --accent-contrast: var(--palette-white);
-  --accent-soft: var(--palette-coral-50);
-  --brand-deep: var(--palette-green-800);
-  --brand-tint: var(--palette-green-50);
+  --accent-soft: var(--palette-brand-50);
+  --accent-ring: rgb(255 48 48 / 0.28);
 
-  --border-subtle: var(--palette-sand-200);
-  --border-strong: #8e8069; /* 3.86:1 on white, 3.51:1 on sand: input borders need 3:1 */
-  --border-inverse: var(--palette-green-700);
+  /* borders */
+  --border-subtle: var(--palette-neutral-200);
+  --border-strong: var(--palette-neutral-400);
+  --border-inverse: #353d4a;
 
-  --focus-ring: var(--palette-green-800);
-  --focus-ring-contrast: var(--palette-sand-50);
+  /* focus */
+  --focus-ring: var(--palette-neutral-900);
+  --focus-ring-inverse: var(--palette-neutral-50);
 
-  --success: #2f6b4f;
-  --success-soft: #e7f2ec;
-  --warning: #8a5a00;
-  --warning-soft: #fbf1dc;
+  /* status */
+  --success: var(--palette-green-700);
+  --success-soft: var(--palette-green-100);
+  --warning: var(--palette-amber-700);
+  --warning-soft: var(--palette-amber-100);
   --danger: #a3342b;
-  --danger-soft: #fbeae8;
-  --info: #2a5b7a;
-  --info-soft: #e8f1f6;
+  --danger-soft: #fbeeed;
+  --info: var(--palette-blue-700);
+  --info-soft: var(--palette-blue-100);
 
-  --shadow-color: 37 41 37;
-  --shadow-1: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 1px 3px rgb(var(--shadow-color) / 0.08);
-  --shadow-2: 0 4px 8px rgb(var(--shadow-color) / 0.06), 0 8px 24px rgb(var(--shadow-color) / 0.1);
-  --shadow-3: 0 12px 24px rgb(var(--shadow-color) / 0.12), 0 24px 48px rgb(var(--shadow-color) / 0.16);
+  /* category identity — one hue per interest, readable in both themes */
+  --cat-music-fg: var(--palette-pink-700);
+  --cat-music-bg: var(--palette-pink-100);
+  --cat-outdoors-fg: var(--palette-green-700);
+  --cat-outdoors-bg: var(--palette-green-100);
+  --cat-learning-fg: var(--palette-indigo-700);
+  --cat-learning-bg: var(--palette-indigo-100);
+  --cat-food-fg: var(--palette-orange-700);
+  --cat-food-bg: var(--palette-orange-100);
+  --cat-tech-fg: var(--palette-blue-700);
+  --cat-tech-bg: var(--palette-blue-100);
+  --cat-culture-fg: var(--palette-teal-700);
+  --cat-culture-bg: var(--palette-teal-100);
+  --cat-sport-fg: #14743a;
+  --cat-sport-bg: var(--palette-green-100);
+  --cat-craft-fg: var(--palette-amber-700);
+  --cat-craft-bg: var(--palette-amber-100);
 
-  --skeleton-from: rgb(var(--shadow-color) / 0.07);
+  /* elevation — used sparingly: resting cards, floating rails, dialogs */
+  --shadow-color: 22 26 33;
+  --shadow-1: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 2px 6px rgb(var(--shadow-color) / 0.05);
+  --shadow-2: 0 6px 16px rgb(var(--shadow-color) / 0.08), 0 12px 32px rgb(var(--shadow-color) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--shadow-color) / 0.14), 0 32px 72px rgb(var(--shadow-color) / 0.16);
+  --shadow-brand: 0 10px 28px rgb(255 48 48 / 0.28);
+
+  --skeleton-from: rgb(var(--shadow-color) / 0.06);
   --skeleton-to: rgb(var(--shadow-color) / 0.12);
-  --overlay: rgb(20 25 23 / 0.42);
+  --overlay: rgb(16 19 25 / 0.5);
+  --scrim: linear-gradient(180deg, rgb(10 12 16 / 0) 35%, rgb(10 12 16 / 0.82) 100%);
 }
 
 /* ======== semantic layer — dark theme ==================================== */
-/* `@nuxtjs/color-mode` writes `.dark` on <html>; the attribute is mirrored for
-   consumers that prefer attribute selectors (and for print/exports). */
 .dark,
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --surface-canvas: var(--palette-ink-950);
-  --surface-raised: #1f2a25;
-  --surface-sunken: var(--palette-green-900);
-  --surface-accent-soft: #2f2622;
-  --surface-inverse: var(--palette-sand-50);
+  --brand: var(--palette-brand);
+  --brand-strong: var(--palette-brand-400);
+  --brand-strong-hover: var(--palette-brand-300);
+  --brand-soft: #2a1618;
+  --brand-tint: #3a1b1d;
+  --brand-on: var(--palette-neutral-950);
 
-  --text-primary: #f2f1ec;
-  --text-secondary: #c9cfc9;
-  --text-muted: #a3ada6;
-  --text-inverse: var(--palette-ink-900);
-  --text-link: var(--palette-coral-300);
-  --text-on-accent: #1a1310;
+  --surface-canvas: var(--palette-neutral-950);
+  --surface-raised: #181c23;
+  --surface-sunken: #20252e;
+  --surface-accent-soft: #2a1618;
+  --surface-inverse: var(--palette-neutral-50);
+  --surface-inverse-raised: var(--palette-neutral-100);
+  --surface-warm: #241c15;
 
-  --accent: var(--palette-coral-500);
-  --accent-hover: var(--palette-coral-300);
-  --accent-contrast: #1a1310;
-  --accent-soft: #2f2622;
-  --brand-deep: var(--palette-green-100);
-  --brand-tint: #22332c;
+  --text-primary: #f4f5f7;
+  --text-secondary: #cbd2dc;
+  --text-muted: #a9b1bd;
+  --text-subtle: #949cab;
+  --text-inverse: var(--palette-neutral-900);
+  --text-on-inverse-muted: #4c5462;
+  --text-link: var(--palette-brand-300);
+  --text-on-accent: var(--palette-neutral-950);
 
-  --border-subtle: var(--palette-green-700);
-  --border-strong: var(--palette-green-400);
-  --border-inverse: var(--palette-sand-300);
+  --accent: var(--palette-brand-400);
+  --accent-hover: var(--palette-brand-300);
+  --accent-contrast: var(--palette-neutral-950);
+  --accent-soft: #2a1618;
+  --accent-ring: rgb(255 107 107 / 0.35);
 
-  --focus-ring: var(--palette-coral-300);
-  --focus-ring-contrast: var(--palette-ink-950);
+  --border-subtle: #2a313c;
+  --border-strong: #647082;
+  --border-inverse: var(--palette-neutral-300);
 
-  --success: #8fd3b0;
-  --success-soft: #1e3229;
-  --warning: #f0c27b;
-  --warning-soft: #33281a;
-  --danger: #f0a19a;
-  --danger-soft: #37211f;
-  --info: #9cc6de;
-  --info-soft: #1b2c35;
+  --focus-ring: var(--palette-neutral-50);
+  --focus-ring-inverse: var(--palette-neutral-950);
+
+  --success: #7ee2a8;
+  --success-soft: #15301f;
+  --warning: #ffc46b;
+  --warning-soft: #33260f;
+  --danger: #ffab9a;
+  --danger-soft: #3a1f16;
+  --info: #8ab4ff;
+  --info-soft: #1a2740;
+
+  --cat-music-fg: #ff8ab5;
+  --cat-music-bg: #3a1f2b;
+  --cat-outdoors-fg: #7ee2a8;
+  --cat-outdoors-bg: #15301f;
+  --cat-learning-fg: #c4b0ff;
+  --cat-learning-bg: #241f3a;
+  --cat-food-fg: #ffab8a;
+  --cat-food-bg: #3a1f16;
+  --cat-tech-fg: #8ab4ff;
+  --cat-tech-bg: #1a2740;
+  --cat-culture-fg: #7fd8e8;
+  --cat-culture-bg: #12303a;
+  --cat-sport-fg: #7ee2a8;
+  --cat-sport-bg: #15301f;
+  --cat-craft-fg: #ffc46b;
+  --cat-craft-bg: #33260f;
 
   --shadow-color: 0 0 0;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.32);
-  --shadow-2: 0 4px 10px rgb(0 0 0 / 0.42), 0 10px 28px rgb(0 0 0 / 0.4);
-  --shadow-3: 0 14px 32px rgb(0 0 0 / 0.5), 0 28px 56px rgb(0 0 0 / 0.45);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-2: 0 8px 20px rgb(0 0 0 / 0.45), 0 16px 40px rgb(0 0 0 / 0.35);
+  --shadow-3: 0 18px 44px rgb(0 0 0 / 0.55), 0 36px 80px rgb(0 0 0 / 0.45);
+  --shadow-brand: 0 10px 28px rgb(255 48 48 / 0.3);
 
   --skeleton-from: rgb(255 255 255 / 0.06);
-  --skeleton-to: rgb(255 255 255 / 0.11);
-  --overlay: rgb(0 0 0 / 0.6);
+  --skeleton-to: rgb(255 255 255 / 0.12);
+  --overlay: rgb(0 0 0 / 0.66);
+  --scrim: linear-gradient(180deg, rgb(6 8 11 / 0) 30%, rgb(6 8 11 / 0.88) 100%);
 }
 
 /* Persian copy needs slightly more room for the Arabic script's ascenders and
-   descenders; the type scale itself is unchanged. */
+   descenders; the type scale itself is unchanged. Persian headings in Vazirmatn
+   look best a touch larger and with less negative tracking. */
 [lang='fa'] {
   --leading-normal: 1.75;
   --leading-snug: 1.5;
+  --tracking-tight: -0.005em;
+  --text-display: 3.4rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -212,5 +320,6 @@
     --duration-fast: 1ms;
     --duration-base: 1ms;
     --duration-slow: 1ms;
+    --duration-slower: 1ms;
   }
 }

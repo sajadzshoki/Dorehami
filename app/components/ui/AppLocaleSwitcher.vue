@@ -16,7 +16,7 @@ const visible = computed(() => options.value)
       :hreflang="option.code"
       :lang="option.code"
       :aria-current="option.current ? 'true' : undefined"
-      class="rounded-pill px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)]"
+      class="rounded-pill px-2.5 py-1.5 text-2xs font-bold transition-colors duration-[var(--duration-fast)]"
       :class="option.current ? 'bg-raised text-ink shadow-1' : 'text-muted hover:text-ink'"
     >
       {{ option.label }}

@@ -21,12 +21,12 @@ const tones: Record<Tone, { box: string; icon: 'info' | 'check' | 'alert'; role:
   <div
     v-if="!dismissed"
     :role="tones[props.tone].role"
-    class="flex items-start gap-3 rounded-md border p-3.5 text-sm"
+    class="flex items-start gap-3 rounded-lg border p-4 text-sm"
     :class="tones[props.tone].box"
   >
-    <UiAppIcon :name="tones[props.tone].icon" :size="18" class="mt-0.5 shrink-0" />
+    <UiAppIcon :name="tones[props.tone].icon" :size="19" class="mt-0.5 shrink-0" />
     <div class="flex-1">
-      <p class="font-semibold">{{ props.title }}</p>
+      <p class="font-bold">{{ props.title }}</p>
       <div v-if="$slots.default" class="mt-0.5 opacity-90"><slot /></div>
     </div>
     <button

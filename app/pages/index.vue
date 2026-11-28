@@ -1,8 +1,25 @@
 <script setup lang="ts">
-const { t } = useI18n()
+// Homepage — discovery first.
+//
+// The page is a sequence of different compositions, each answering a real question
+// a visitor has:
+//   1. Hero: what is this place, and what is on *today* (a photograph + a live card)
+//   2. Featured: a large editorial pick plus a stacked rail of the next ones
+//   3. Category strip: browse by interest, each with its own colour and icon
+//   4. Soon rail: a horizontal sweep of upcoming events as compact rows
+//   5. Online + communities: two different rhythms side by side
+//   6. How it works: three steps, no cards
+//   7. Closing: host-oriented editorial block on the warm surface
+//
+// No section repeats the previous one's layout, and no two events share a photo.
+import { demoCommunities, demoEvents } from '~/data/events'
+import { categories } from '~/config/categories'
+
+const { t, locale } = useI18n()
+const { categoryMeta } = useCategory()
 const localePath = useLocalePath()
-const { message } = useBrand()
 const { isRtl } = useDirection()
+const ja = computed(() => locale.value === 'fa')
 
 useSeoMeta({
   title: () => t('meta.home.title'),
@@ -11,99 +28,442 @@ useSeoMeta({
   ogDescription: () => t('meta.home.description'),
 })
 
-const pillars = ['discover', 'people', 'trust'] as const
+const local = (text: { fa: string; en: string }) => (ja.value ? text.fa : text.en)
+
+// Ordered by date, but the featured pair is chosen for variety of category rather
+// than by rank, so the top of the page does not read as one long red column.
+// The page is a running order, not four independent widgets: an event appears once
+// and then the next section continues from there. That is what keeps the page from
+// repeating itself — and a photo can never show up twice.
+const sorted = computed(() => [...demoEvents].sort((a, b) => a.startsAt.localeCompare(b.startsAt)))
+const featured = computed(() => sorted.value.filter((event) => event.featured))
+const lead = computed(() => featured.value[0] ?? sorted.value[0]!)
+const secondary = computed(() => featured.value[1] ?? sorted.value.find((event) => event.id !== lead.value.id)!)
+const runnersUp = computed(() =>
+  sorted.value.filter((event) => event.id !== lead.value.id && event.id !== secondary.value.id).slice(0, 3),
+)
+const shownIds = computed(
+  () => new Set([lead.value.id, secondary.value.id, ...runnersUp.value.map((event) => event.id)]),
+)
+const soon = computed(() => sorted.value.filter((event) => !shownIds.value.has(event.id)).slice(0, 6))
+const online = computed(() => demoEvents.filter((event) => event.format === 'online' && !shownIds.value.has(event.id)))
+const popularCommunities = computed(() => [...demoCommunities].sort((a, b) => b.members - a.members).slice(0, 5))
+
+const query = ref('')
+function search() {
+  navigateTo({ path: localePath('/discover'), query: query.value.trim() ? { q: query.value.trim() } : {} })
+}
+
+const quickFilters = [
+  { category: 'music' as const, labelKey: 'home.quickFilters.music' },
+  { category: 'outdoors' as const, labelKey: 'home.quickFilters.outdoors' },
+  { category: 'learning' as const, labelKey: 'home.quickFilters.learning' },
+  { category: 'food' as const, labelKey: 'home.quickFilters.food' },
+]
+
 const steps = ['one', 'two', 'three'] as const
+const soonRail = ref<{ scroll: (direction: 'prev' | 'next') => void } | null>(null)
+const communityRail = ref<{ scroll: (direction: 'prev' | 'next') => void } | null>(null)
+
+const eventCount = computed(() => formatNumber(demoEvents.length, locale.value as 'fa' | 'en'))
+const leadParts = computed(() => formatEventDate(lead.value.startsAt, locale.value as 'fa' | 'en'))
+const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale.value as 'fa' | 'en', t))
 </script>
 
 <template>
   <div>
-    <!-- Hero: one clear promise, two real destinations. No stock imagery and no
-         decorative blobs — the type and the warm surface carry the page. -->
-    <section class="border-b border-subtle-line bg-canvas">
-      <div class="page-container grid gap-10 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-24">
-        <div class="max-w-2xl">
-          <p class="inline-flex items-center gap-2 rounded-pill bg-accent-soft px-3 py-1 text-xs font-medium text-link">
-            <UiAppIcon name="sparkles" :size="14" />
-            {{ t('home.eyebrow') }}
+    <!-- ============================== HERO ============================== -->
+    <section class="relative overflow-hidden border-b border-subtle-line bg-canvas">
+      <div
+        class="page-container grid gap-10 pb-12 pt-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-20 lg:pt-14"
+      >
+        <div class="max-w-xl">
+          <p
+            class="inline-flex items-center gap-2 rounded-pill bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand-strong"
+          >
+            <span class="relative flex size-2">
+              <span class="absolute inline-flex size-full animate-ping rounded-pill bg-brand opacity-60" />
+              <span class="relative inline-flex size-2 rounded-pill bg-brand" />
+            </span>
+            {{ t('home.heroKicker') }}
           </p>
-          <h1 class="mt-4 text-4xl font-semibold text-ink sm:text-[length:var(--text-display)] sm:leading-[1.1]">
-            {{ t('home.title') }}
+
+          <h1
+            class="mt-5 text-[length:var(--text-4xl)] font-black leading-[1.12] tracking-tight text-ink sm:text-[length:var(--text-5xl)] lg:text-[length:var(--text-display)]"
+          >
+            {{ t('home.heroTitle') }}
           </h1>
-          <p class="mt-4 max-w-[52ch] text-lg text-muted">{{ t('home.lead') }}</p>
-          <div class="mt-8 flex flex-wrap items-center gap-3">
-            <UiAppButton size="lg" :to="localePath('/discover')" :icon-end="isRtl ? 'arrow-left' : 'arrow-right'">
-              {{ t('home.primaryCta') }}
-            </UiAppButton>
-            <UiAppButton size="lg" variant="secondary" :to="localePath('/calendar')">
-              {{ t('home.secondaryCta') }}
-            </UiAppButton>
+
+          <p class="mt-4 max-w-[46ch] text-base text-muted sm:text-lg">{{ t('home.heroBody') }}</p>
+
+          <!-- Search: the primary action, not a marketing button. -->
+          <form class="mt-7" role="search" @submit.prevent="search">
+            <label for="hero-search" class="sr-only">{{ t('home.searchLabel') }}</label>
+            <div
+              class="flex items-center gap-1 rounded-pill bg-raised p-1.5 shadow-2 ring-1 ring-subtle-line focus-within:ring-2 focus-within:ring-[var(--accent-ring)]"
+            >
+              <UiAppIcon name="search" :size="20" class="ms-3 shrink-0 text-subtle" />
+              <input
+                id="hero-search"
+                v-model="query"
+                type="search"
+                :placeholder="t('discover.searchPlaceholder')"
+                class="h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-ink placeholder:text-subtle focus:outline-none sm:text-base"
+              />
+              <UiAppButton type="submit" size="md" class="rounded-pill px-5">
+                {{ t('home.searchButton') }}
+              </UiAppButton>
+            </div>
+          </form>
+
+          <!-- Quick categories: real links into a filtered discovery view. -->
+          <div class="mt-5">
+            <p class="text-2xs font-semibold uppercase tracking-[var(--tracking-wide)] text-subtle">
+              {{ t('home.quickFilters.label') }}
+            </p>
+            <ul class="mt-2 flex flex-wrap gap-2">
+              <li v-for="entry in quickFilters" :key="entry.category">
+                <NuxtLink
+                  :to="{ path: localePath('/discover'), query: { category: entry.category } }"
+                  class="inline-flex items-center gap-1.5 rounded-pill bg-raised px-3 py-1.5 text-xs font-semibold text-ink ring-1 ring-subtle-line transition-all hover:-translate-y-0.5 hover:shadow-1"
+                  :class="categoryMeta(entry.category).fg"
+                >
+                  <UiAppIcon :name="categoryMeta(entry.category).icon" :size="14" />
+                  {{ t(entry.labelKey) }}
+                </NuxtLink>
+              </li>
+            </ul>
           </div>
-          <p class="mt-4 text-sm text-subtle">{{ t('home.heroNote') }}</p>
+
+          <p class="mt-5 flex items-center gap-2 text-xs text-subtle">
+            <UiAppIcon name="success" :size="15" class="text-success" />
+            {{ t('home.trustNote', { count: eventCount }) }}
+          </p>
         </div>
 
-        <!-- A real, working piece of the product instead of an illustration: the
-             month card links to the calendar page. -->
-        <div class="rounded-lg border border-subtle-line bg-raised p-6 shadow-1">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-[var(--tracking-wide)] text-subtle">
-                {{ t('calendar.title') }}
-              </p>
-              <p class="mt-1 text-lg font-semibold text-ink">{{ message }}</p>
-            </div>
-            <span class="grid size-10 place-items-center rounded-pill bg-brand-tint text-brand">
-              <UiAppIcon name="calendar" :size="20" />
-            </span>
-          </div>
-          <ul class="mt-6 flex flex-col gap-3">
-            <li v-for="step in steps" :key="step" class="flex items-start gap-3">
-              <span
-                class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-pill bg-sunken text-xs font-semibold text-muted"
-              >
-                {{ step === 'one' ? '۱' : step === 'two' ? '۲' : '۳' }}
+        <!-- A real event, treated as the visual anchor of the page. -->
+        <div class="relative">
+          <NuxtLink
+            :to="localePath(`/events/${lead.id}`)"
+            class="group relative block overflow-hidden rounded-[2rem] bg-ink shadow-3 ring-1 ring-ink/10"
+          >
+            <UiAppImage
+              :name="lead.image.name"
+              crop="wide"
+              :alt="local(lead.image.alt)"
+              eager
+              rounded="none"
+              scrim
+              zoom
+              sizes="(max-width: 1024px) 92vw, 560px"
+              class="opacity-95"
+            />
+            <div class="absolute inset-x-0 top-0 flex items-start justify-between p-4">
+              <span class="rounded-pill bg-brand px-3 py-1 text-2xs font-bold text-brand-on">
+                {{ t('home.featuredHint') }}
               </span>
-              <div>
-                <p class="text-sm font-medium text-ink">{{ t(`home.steps.${step}.title`) }}</p>
-                <p class="text-xs text-subtle">{{ t(`home.steps.${step}.body`) }}</p>
+              <span
+                class="flex items-center gap-1 rounded-pill bg-black/35 px-2.5 py-1 text-2xs font-semibold text-white backdrop-blur-sm"
+              >
+                <UiAppIcon name="heart-filled" :size="12" />
+                {{ formatNumber(lead.registered, locale as 'fa' | 'en') }}
+              </span>
+            </div>
+
+            <div class="absolute inset-x-0 bottom-0 p-5 text-white">
+              <div class="flex items-end gap-4">
+                <UiAppDateBadge :date="lead.startsAt" tone="solid" />
+                <div class="min-w-0">
+                  <p class="text-2xs font-semibold uppercase tracking-[var(--tracking-wide)] text-white/80">
+                    {{ leadRelative }} · {{ leadParts.time }}
+                  </p>
+                  <h2 class="mt-1 text-xl font-extrabold leading-snug sm:text-2xl">{{ local(lead.title) }}</h2>
+                  <p class="mt-1.5 flex items-center gap-1.5 text-xs text-white/85">
+                    <UiAppIcon name="pin" :size="14" />
+                    {{ local(lead.venue) }} · {{ local(lead.city) }}
+                  </p>
+                </div>
               </div>
-            </li>
-          </ul>
+              <div class="mt-4 flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2 text-xs font-medium text-white/90">
+                  <UiAppAvatar :name="local(lead.hostName)" size="sm" />
+                  {{ t('event.hostedBy') }} {{ local(lead.hostName) }}
+                </span>
+                <span
+                  class="inline-flex items-center gap-1 rounded-pill bg-white px-3 py-1.5 text-xs font-bold text-ink"
+                >
+                  {{ t('event.joinCta') }}
+                  <UiAppIcon :name="isRtl ? 'arrow-left' : 'arrow-right'" :size="14" />
+                </span>
+              </div>
+            </div>
+          </NuxtLink>
+
+          <!-- A floating "next one" chip overlapping the hero photo: an asymmetric,
+               slightly playful break from the rectangle. -->
+          <NuxtLink
+            v-if="runnersUp[0]"
+            :to="localePath(`/events/${runnersUp[0].id}`)"
+            class="absolute -bottom-5 start-4 hidden max-w-[17rem] items-center gap-2.5 rounded-lg bg-raised p-2.5 pe-4 shadow-2 ring-1 ring-subtle-line/70 sm:flex lg:-start-6"
+          >
+            <UiAppDateBadge :date="runnersUp[0].startsAt" tone="soft" size="sm" />
+            <span class="min-w-0">
+              <span class="block truncate text-2xs font-semibold text-subtle">{{ t('home.rails.soonTitle') }}</span>
+              <span class="block truncate text-sm font-bold text-ink">{{ local(runnersUp[0].title) }}</span>
+              <span class="block text-2xs text-muted">{{
+                relativeDayLabel(runnersUp[0].startsAt, locale as 'fa' | 'en', t)
+              }}</span>
+            </span>
+          </NuxtLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= ROW: two picks + list ==================== -->
+    <section class="page-container pt-12 sm:pt-16" :aria-labelledby="'featured-heading'">
+      <UiAppSectionHeader
+        id="featured-heading"
+        :title="t('home.featuredTitle')"
+        :hint="t('home.featuredHint')"
+        :to="localePath('/discover')"
+        :see-all-label="t('common.seeAll')"
+      />
+
+      <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <!-- Big second pick -->
+        <NuxtLink
+          :to="localePath(`/events/${secondary.id}`)"
+          class="group grid overflow-hidden rounded-xl bg-raised ring-1 ring-subtle-line/70 transition-shadow hover:shadow-2 sm:grid-cols-[1.1fr_1fr]"
+        >
+          <UiAppImage
+            :name="secondary.image.name"
+            :crop="secondary.image.crop === 'tall' ? 'tall' : 'wide'"
+            :alt="local(secondary.image.alt)"
+            rounded="none"
+            zoom
+            class="h-full min-h-[15rem]"
+            sizes="(max-width: 640px) 92vw, 420px"
+          />
+          <div class="flex flex-col gap-3 p-5 sm:p-6">
+            <UiAppCategoryChip :category="secondary.category" size="md" />
+            <h3 class="text-xl font-extrabold leading-snug text-ink sm:text-2xl">{{ local(secondary.title) }}</h3>
+            <p class="line-clamp-3 text-sm text-muted">{{ local(secondary.summary) }}</p>
+            <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-xs font-medium text-muted">
+              <span class="flex items-center gap-1.5">
+                <UiAppIcon name="calendar-day" :size="15" />
+                {{ relativeDayLabel(secondary.startsAt, locale as 'fa' | 'en', t) }} ·
+                {{ formatEventDate(secondary.startsAt, locale as 'fa' | 'en').time }}
+              </span>
+              <span class="flex items-center gap-1.5">
+                <UiAppIcon name="pin" :size="15" />
+                {{ local(secondary.city) }}
+              </span>
+              <span class="flex items-center gap-1.5">
+                <UiAppIcon name="ticket" :size="15" />
+                {{ local(secondary.priceLabel) }}
+              </span>
+            </div>
+          </div>
+        </NuxtLink>
+
+        <!-- Stacked compact list: different rhythm, no photos -->
+        <div class="flex flex-col gap-2 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70">
+          <p class="px-2 pb-1 pt-1 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
+            {{ t('home.rails.soonTitle') }}
+          </p>
+          <UiAppEventCard v-for="event in runnersUp" :key="event.id" :event="event" variant="compact" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================== CATEGORIES ============================ -->
+    <section class="page-container pt-14 sm:pt-20" aria-labelledby="categories-heading">
+      <UiAppSectionHeader id="categories-heading" :title="t('home.categoriesTitle')" :hint="t('home.categoriesHint')" />
+      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <li v-for="(category, index) in categories" :key="category.id">
+          <NuxtLink
+            :to="{ path: localePath('/discover'), query: { category: category.id } }"
+            class="group flex h-full flex-col justify-between gap-6 rounded-lg p-4 ring-1 ring-inset transition-transform duration-200 ease-[var(--ease-standard)] hover:-translate-y-1 sm:p-5"
+            :class="[category.bg, index === 0 ? 'rounded-[1.75rem]' : '']"
+          >
+            <span
+              class="grid size-11 place-items-center rounded-md bg-raised/80 shadow-1 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:rotate-6"
+              :class="category.fg"
+            >
+              <UiAppIcon :name="category.icon" :size="22" />
+            </span>
+            <span class="block">
+              <span class="block text-sm font-extrabold text-ink sm:text-base">{{ t(category.labelKey) }}</span>
+              <span class="mt-0.5 block text-2xs leading-snug text-muted">{{ t(category.descriptionKey) }}</span>
+            </span>
+          </NuxtLink>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ======================== SOON RAIL ============================== -->
+    <section
+      class="mt-16 border-y border-subtle-line bg-raised/60 py-10 sm:mt-20 sm:py-12"
+      aria-labelledby="soon-heading"
+    >
+      <div class="page-container">
+        <UiAppSectionHeader
+          id="soon-heading"
+          :title="t('home.rails.soonTitle')"
+          :hint="t('home.rails.soonHint')"
+          :to="localePath('/discover')"
+          :see-all-label="t('common.seeAll')"
+          @prev="soonRail?.scroll('prev')"
+          @next="soonRail?.scroll('next')"
+        >
+          <template #controls><span /></template>
+        </UiAppSectionHeader>
+
+        <UiAppRail ref="soonRail" :label="t('a11y.railLabel')">
+          <div v-for="event in soon" :key="event.id" class="w-[17.5rem] max-w-[82vw]">
+            <UiAppEventCard :event="event" variant="portrait" />
+          </div>
+        </UiAppRail>
+      </div>
+    </section>
+
+    <!-- ============== ONLINE + COMMUNITIES (varied rhythms) ============ -->
+    <section
+      class="page-container grid gap-10 pt-14 sm:pt-20 lg:grid-cols-[0.85fr_1.15fr]"
+      aria-labelledby="communities-heading"
+    >
+      <div>
+        <UiAppSectionHeader :title="t('home.rails.onlineTitle')" :hint="t('home.rails.onlineHint')" />
+        <div class="flex flex-col gap-3">
+          <NuxtLink
+            v-for="event in online"
+            :key="event.id"
+            :to="localePath(`/events/${event.id}`)"
+            class="group flex items-center gap-3 rounded-lg bg-surface-warm p-3 ring-1 ring-amber-500/15 transition-shadow hover:shadow-1"
+          >
+            <UiAppDateBadge :date="event.startsAt" tone="paper" />
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide text-cat-craft">
+                <UiAppIcon name="globe" :size="13" />
+                {{ t('common.online') }}
+              </span>
+              <span class="mt-0.5 block truncate text-sm font-bold text-ink">{{ local(event.title) }}</span>
+              <span class="block text-2xs text-muted">{{ local(event.priceLabel) }} · {{ local(event.hostName) }}</span>
+            </span>
+            <UiAppIcon
+              :name="isRtl ? 'arrow-left' : 'arrow-right'"
+              :size="16"
+              class="shrink-0 text-subtle transition-transform group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5"
+            />
+          </NuxtLink>
+          <p v-if="online.length === 0" class="rounded-md bg-sunken p-4 text-sm text-muted">
+            {{ t('home.emptyBody') }}
+          </p>
+        </div>
+      </div>
+
+      <div id="communities-heading">
+        <UiAppSectionHeader
+          :title="t('home.rails.communitiesTitle')"
+          :hint="t('home.rails.communitiesHint')"
+          :to="localePath('/communities')"
+          :see-all-label="t('common.seeAll')"
+          @prev="communityRail?.scroll('prev')"
+          @next="communityRail?.scroll('next')"
+        >
+          <template #controls><span /></template>
+        </UiAppSectionHeader>
+
+        <UiAppRail ref="communityRail" :label="t('a11y.railLabel')">
+          <UiAppCommunityMark
+            v-for="community in popularCommunities"
+            :key="community.id"
+            :community="community"
+            class="w-[13.5rem]"
+          />
+        </UiAppRail>
+      </div>
+    </section>
+
+    <!-- ========================= HOW IT WORKS ========================== -->
+    <section class="mt-16 bg-ink py-14 text-canvas sm:mt-20 sm:py-16" aria-labelledby="how-heading">
+      <div class="page-container">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-brand-300">
+              {{ t('home.weeklyTitle') }}
+            </p>
+            <h2 id="how-heading" class="mt-2 max-w-xl text-2xl font-extrabold text-canvas sm:text-3xl">
+              {{ t('home.howTitle') }}
+            </h2>
+            <p class="mt-2 max-w-lg text-sm text-canvas/70">{{ t('home.weeklyBody') }}</p>
+          </div>
           <UiAppButton
-            variant="ghost"
-            size="sm"
-            class="mt-4 px-0"
             :to="localePath('/discover')"
+            variant="secondary"
+            class="rounded-pill"
             :icon-end="isRtl ? 'arrow-left' : 'arrow-right'"
           >
-            {{ t('home.liveCta') }}
+            {{ t('home.searchButton') }}
           </UiAppButton>
         </div>
+
+        <ol class="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-6">
+          <li v-for="(step, index) in steps" :key="step" class="relative">
+            <div class="flex items-center gap-3">
+              <span class="grid size-9 place-items-center rounded-pill bg-brand text-sm font-extrabold text-brand-on">
+                {{ formatNumber(index + 1, locale as 'fa' | 'en') }}
+              </span>
+              <span class="h-px flex-1 bg-canvas/15" aria-hidden="true" />
+            </div>
+            <h3 class="mt-4 text-lg font-bold text-canvas">{{ t(`home.how.${step}.title`) }}</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-canvas/70">{{ t(`home.how.${step}.body`) }}</p>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <!-- Pillars -->
-    <section class="page-container py-14">
-      <h2 class="text-2xl font-semibold text-ink">{{ t('home.pillarsTitle') }}</h2>
-      <div class="mt-6 grid gap-6 sm:grid-cols-3">
-        <div v-for="pillar in pillars" :key="pillar">
-          <span class="grid size-10 place-items-center rounded-md bg-accent-soft text-link">
-            <UiAppIcon :name="pillar === 'discover' ? 'compass' : pillar === 'people' ? 'users' : 'check'" :size="20" />
-          </span>
-          <h3 class="mt-3 text-base font-semibold text-ink">{{ t(`home.pillars.${pillar}.title`) }}</h3>
-          <p class="mt-1 text-sm text-muted">{{ t(`home.pillars.${pillar}.body`) }}</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Honest empty state: the product has no events yet, and says so. -->
-    <section class="page-container pb-16">
-      <div class="rounded-lg border border-subtle-line bg-raised p-6 sm:p-8">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="max-w-[55ch]">
-            <h2 class="text-xl font-semibold text-ink">{{ t('home.liveTitle') }}</h2>
-            <p class="mt-1 text-sm text-muted">{{ t('home.liveBody') }}</p>
+    <!-- ========================= EDITORIAL ============================= -->
+    <section class="page-container pt-14 sm:pt-20" aria-labelledby="editorial-heading">
+      <div
+        class="grid overflow-hidden rounded-2xl bg-surface-warm ring-1 ring-amber-500/15 lg:grid-cols-[1.05fr_0.95fr]"
+      >
+        <div class="flex flex-col justify-center gap-4 p-7 sm:p-10">
+          <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-cat-craft">
+            {{ t('home.communityTitle') }}
+          </p>
+          <h2 id="editorial-heading" class="max-w-md text-2xl font-extrabold leading-tight text-ink sm:text-[2rem]">
+            {{ t('home.editorialTitle') }}
+          </h2>
+          <p class="max-w-[46ch] text-sm leading-relaxed text-muted sm:text-base">{{ t('home.editorialBody') }}</p>
+          <div class="mt-1 flex flex-wrap gap-2">
+            <UiAppButton :to="localePath('/help')" class="rounded-pill">{{ t('home.editorialCta') }}</UiAppButton>
+            <UiAppButton
+              :to="localePath('/communities')"
+              variant="ghost"
+              class="rounded-pill"
+              :icon-end="isRtl ? 'arrow-left' : 'arrow-right'"
+            >
+              {{ t('home.communityCta') }}
+            </UiAppButton>
           </div>
-          <UiAppButton variant="secondary" :to="localePath('/discover')">{{ t('home.liveCta') }}</UiAppButton>
+        </div>
+        <div class="relative min-h-[16rem]">
+          <UiAppImage
+            name="writing"
+            crop="card"
+            :alt="ja ? 'کارگاهی کوچک با چند نفر که یادداشت برمی‌دارند' : 'A small workshop with people taking notes'"
+            rounded="none"
+            zoom
+            sizes="(max-width: 1024px) 92vw, 560px"
+            class="h-full"
+          />
+          <div
+            class="absolute bottom-4 start-4 flex items-center gap-2 rounded-pill bg-raised/95 px-3 py-1.5 text-xs font-bold text-ink shadow-1"
+          >
+            <UiAppIcon name="communities" :size="15" class="text-cat-outdoors" />
+            {{ t('home.communityCta') }}
+          </div>
         </div>
       </div>
     </section>

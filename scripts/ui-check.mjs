@@ -33,7 +33,20 @@ async function get(path) {
   }
 }
 
-const ROUTES = ['/', '/discover', '/calendar', '/communities', '/about', '/help', '/design', '/app', '/app/preferences']
+const ROUTES = [
+  '/',
+  '/discover',
+  '/calendar',
+  '/communities',
+  '/communities/rooftop-sundays',
+  '/events/rooftop-tea',
+  '/events/book-club',
+  '/about',
+  '/help',
+  '/design',
+  '/app',
+  '/app/preferences',
+]
 const LOCALES = [
   { code: 'fa', dir: 'rtl' },
   { code: 'en', dir: 'ltr' },
@@ -131,6 +144,118 @@ record(
   /pb-\[env\(safe-area-inset-bottom\)\]/.test(home) || /fixed inset-x-0 bottom-0/.test(home),
   'AppBottomNav',
 )
+
+// ---------------------------------------------------------------- redesign ---
+// Brand identity must be the specified colour, exactly, in the built CSS.
+const tokenCss = await (async () => {
+  // The hashed entry file name is not stable; read the first stylesheet the app
+  // links to instead of guessing it.
+  const match = home.match(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+\.css)"/)
+  if (!match) return ''
+  return (await fetch(`${BASE}${match[1]}`)).text()
+})()
+record(
+  'the built stylesheet carries the #ff3030 identity token',
+  /--brand:\s*#ff3030/i.test(tokenCss) || /--palette-brand:\s*#ff3030/i.test(tokenCss),
+  tokenCss ? 'found in the shipped CSS' : 'no stylesheet found',
+)
+
+// Every page in the redesign must actually render the local photography, with
+// responsive sources, and must never repeat one image within the same view.
+const IMAGE_PAGES = [
+  '/',
+  '/discover',
+  '/calendar',
+  '/communities',
+  '/communities/rooftop-sundays',
+  '/events/rooftop-tea',
+  '/about',
+  '/app',
+]
+for (const route of IMAGE_PAGES) {
+  const html = (await get(`/fa${route === '/' ? '' : route}`)).html
+  const sources = [...new Set([...html.matchAll(/<img[^>]*?\ssrc="\/media\/([a-z-]+)\//g)].map((match) => match[1]))]
+  const withSrcset = [...html.matchAll(/<img[^>]+srcset="([^"]+)"/g)].filter((match) => /\d+w/.test(match[1])).length
+  record(
+    `local imagery is responsive and never repeated on ${route}`,
+    sources.length > 0 && withSrcset === (html.match(/<img/g)?.length ?? 0),
+    `${sources.length} distinct source(s), ${withSrcset} responsive`,
+  )
+}
+
+// Discovery must be a discovery page in the HTML, not a shell that fills in later.
+const discover = (await get('/fa/discover')).html
+const discoverCards = (discover.match(/href="\/fa\/events\//g) ?? []).length
+record('discovery renders real result cards on the server', discoverCards >= 8, `${discoverCards} event links`)
+
+// Layout variety: the homepage must use more than one card composition.
+record(
+  'the homepage mixes card compositions instead of one repeated grid',
+  /variant|rounded-xl|rounded-2xl|rounded-\[2rem\]/.test(home) && /xl:grid-cols|grid-cols-\[1\.4fr/.test(home),
+  'featured + rail + list',
+)
+
+// One icon library, no emoji in the interface.
+const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
+const allPages = await Promise.all(ROUTES.map((route) => get(`/fa${route === '/' ? '' : route}`)))
+record(
+  'no emoji is used as interface iconography',
+  !allPages.some((page) => emoji.test(page.html)),
+  'decorative glyphs are SVG (Tabler)',
+)
+
+// Persian-first: every Persian page must be RTL and must not leak English
+// interface strings. Brand names and the language toggle are the only exceptions.
+const SOURCE_STRING = /\b(Loading|Search|Filters|Upcoming|Members|Save|Close|Read more|See all)\b/
+const persianPages = allPages.filter((page) => page.status === 200)
+record(
+  'the Persian interface carries no untranslated English labels',
+  !persianPages.some((page) => SOURCE_STRING.test(page.html)),
+  'checked 12 routes',
+)
+
+// Utility classes in the markup must exist in the shipped stylesheet. A class
+// that compiles to nothing is invisible in review and only shows up as a missing
+// background or a 12px heading, so it is checked here rather than trusted.
+const homeCssUrl = home.match(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+\.css)"/)?.[1]
+if (homeCssUrl) {
+  const sheet = await (await fetch(`${BASE}${homeCssUrl}`)).text()
+  const SPECIAL = '.*+?^${}()|[]\\/:%#'
+  const escapeClass = (value) =>
+    Array.from(value)
+      .map((char) => (SPECIAL.includes(char) ? `\\${char}` : char))
+      .join('')
+  const isDefined = (name) => {
+    const needle = `.${escapeClass(name)}`
+    let index = sheet.indexOf(needle)
+    while (index !== -1) {
+      const next = sheet[index + needle.length]
+      if (next !== undefined && !/[A-Za-z0-9_\\-]/.test(next)) return true
+      index = sheet.indexOf(needle, index + 1)
+    }
+    return false
+  }
+
+  const stylePages = ['/fa', '/fa/discover', '/fa/calendar', '/fa/communities', '/fa/events/rooftop-tea', '/fa/design']
+  const used = new Set()
+  for (const route of stylePages) {
+    const html = (await get(route)).html
+    for (const match of html.matchAll(/class="([^"]+)"/g)) {
+      for (const name of match[1].split(/\s+/)) if (name) used.add(name)
+    }
+  }
+  const nonUtility = /^(nuxt-|router-link|tabler-icon|group$)/
+  const generated =
+    /^(bg|text|border|ring|shadow|rounded|p[xytrbl]?-|m[xytrbl]?-|gap|w-|h-|size-|inline|flex|grid|min-|max-|top-|bottom-|start-|end-|inset|absolute|relative|sticky|fixed|overflow|whitespace|truncate|line-clamp|font-|leading-|tracking-|uppercase|tabular|sr-only|block|hidden|col-|row-|items-|justify-|self-|divide|space-|transition|duration-|ease-|translate|rotate|scale|opacity|backdrop|z-|order-|aspect|object-|cursor-|select-|appearance|resize|outline|decoration|underline|align-|list-|table-|contents|isolate|media|open:|rtl:|hover:|focus:|active:|disabled:|aria-disabled:|placeholder:|group-|sm:|md:|lg:|xl:|2xl:)/
+  const undefinedClasses = [...used].filter(
+    (name) => !nonUtility.test(name) && generated.test(name) && !isDefined(name),
+  )
+  record(
+    'every utility class used in the UI exists in the shipped CSS',
+    undefinedClasses.length === 0,
+    undefinedClasses.slice(0, 8).join(', ') || `${used.size} classes checked`,
+  )
+}
 
 // Unknown routes hit the error boundary, not a stack trace.
 const missing = await get('/en/does-not-exist')

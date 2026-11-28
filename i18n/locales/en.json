@@ -2,35 +2,43 @@
   "meta": {
     "home": {
       "title": "Dorehami — discover together",
-      "description": "Find events near you, meet people who share your interests, and turn a plan into a get-together."
+      "description": "Find gatherings across your city, meet people who share your interests, and join communities that keep going."
     },
     "discover": {
-      "title": "Discover events — Dorehami",
-      "description": "Search and filter events by city, category, time, and format."
+      "title": "Discover gatherings — Dorehami",
+      "description": "Browse gatherings near you: music, the outdoors, learning, pottery, and everything in between."
+    },
+    "event": {
+      "title": "Gathering details — Dorehami",
+      "description": "Time, place, capacity, and the people at this gathering."
     },
     "calendar": {
-      "title": "Calendar — Dorehami",
-      "description": "See the month at a glance; Gregorian here, Jalali in Persian."
+      "title": "Gathering calendar — Dorehami",
+      "description": "See the month and which days have gatherings."
     },
     "communities": {
       "title": "Communities — Dorehami",
-      "description": "Groups of people gathered around something they care about."
+      "description": "Groups people have built around something they care about."
+    },
+    "community": {
+      "title": "Community — Dorehami",
+      "description": "Members, upcoming gatherings, and the character of a community."
     },
     "about": {
       "title": "About Dorehami",
-      "description": "What Dorehami is and who it is for."
+      "description": "How Dorehami works and who it is for."
     },
     "help": {
       "title": "Help — Dorehami",
-      "description": "Answers to common questions about finding and hosting get-togethers."
+      "description": "Answers to common questions about attending and hosting."
     },
     "design": {
       "title": "Design system — Dorehami",
       "description": "The living guide to Dorehami's colour, type, and interface components."
     },
     "app": {
-      "title": "My Dorehami — Dorehami",
-      "description": "Signed-in preview: overview and display preferences."
+      "title": "My Dorehami",
+      "description": "Your gatherings, saved items, and settings."
     },
     "offline": {
       "title": "Connection lost — Dorehami"
@@ -47,38 +55,32 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "skipToContent": "Skip to main content",
-    "home": "Home"
+    "home": "Home",
+    "yourEvents": "My gatherings"
   },
   "footer": {
     "explore": "Explore",
     "product": "Dorehami",
     "design": "Design system",
     "rights": "Dorehami — built for being together.",
-    "note": "This build covers the technical foundation and design system: there are no events to show yet."
+    "note": "This build is the technical foundation and design system; the events shown are samples.",
+    "tagline": "It starts with a simple “shall we?”."
   },
   "common": {
     "search": "Search",
-    "searchPlaceholder": "Event name, city, or interest…",
     "clear": "Clear",
     "loading": "Loading…",
-    "retry": "Try again",
     "close": "Close",
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "save": "Save",
-    "theme": "Theme",
-    "light": "Light",
-    "dark": "Dark",
-    "system": "Match system",
     "language": "Language",
-    "persian": "فارسی",
     "english": "English",
-    "switchLanguage": "Switch language to {language}",
     "switchTheme": "Change theme (currently {theme})",
-    "optional": "optional",
-    "required": "required",
     "all": "All",
-    "more": "More"
+    "seeAll": "See all",
+    "free": "Free",
+    "online": "Online",
+    "inPerson": "In person"
   },
   "a11y": {
     "mainContent": "Main content",
@@ -88,79 +90,109 @@
     "loadingRegion": "Loading content",
     "notification": "Notification",
     "errorSummary": "Errors",
-    "externalLink": "Opens in a new tab"
+    "externalLink": "Opens in a new tab",
+    "railLabel": "Scrolling list",
+    "railNext": "Next",
+    "railPrev": "Previous"
   },
   "home": {
-    "eyebrow": "Dorehami",
-    "title": "Discover together.",
-    "lead": "Find the events you actually care about, see who is going, and save your spot without the runaround.",
-    "primaryCta": "Browse events",
-    "secondaryCta": "This month's calendar",
-    "heroNote": "Browsing is open to everyone; signing up needs an account.",
-    "pillarsTitle": "Three things that make Dorehami easy",
-    "pillars": {
-      "discover": {
-        "title": "Easy to find",
-        "body": "Filter by city, category, time, and format. What you get back is what you asked for."
-      },
-      "people": {
-        "title": "You know who is coming",
-        "body": "Before you sign up you can see who is going and who is hosting."
-      },
-      "trust": {
-        "title": "No surprises",
-        "body": "Capacity, cancellations, and reschedules are stated plainly — no fine print, no silent changes."
-      }
-    },
-    "stepsTitle": "From browsing to being there, in three steps",
-    "steps": {
+    "heroKicker": "New gatherings in Tehran",
+    "heroTitle": "Be together, right around the corner.",
+    "heroBody": "Find small gatherings across your city, see the people who share your interests, and join something that continues next week.",
+    "searchLabel": "Search gatherings",
+    "searchButton": "Search",
+    "trustNote": "{count} gatherings coming up — browsing needs no account.",
+    "featuredTitle": "Do not miss this week",
+    "featuredHint": "Our picks from what is coming up",
+    "categoriesTitle": "Pick your interest",
+    "categoriesHint": "Each category has its own colour and icon.",
+    "editorialTitle": "A good host is half the gathering",
+    "editorialBody": "Hosts are known by a simple profile and a handful of gatherings that went well. If you would like to host, this is where you start.",
+    "editorialCta": "How hosting works",
+    "communityTitle": "Communities are not built overnight",
+    "communityBody": "Communities are what separates a single event from a real group: the people who come back.",
+    "communityCta": "See all communities",
+    "howTitle": "Three steps to a seat at the table",
+    "how": {
       "one": {
-        "title": "Browse",
-        "body": "See events by interest and city."
+        "title": "Pick one",
+        "body": "Filter by city, interest, and price, and find the one that is actually yours."
       },
       "two": {
-        "title": "Choose",
-        "body": "Check the details, the capacity, and the people."
+        "title": "Take a spot",
+        "body": "Check capacity and details, then register. If it changes, you hear about it right there."
       },
       "three": {
-        "title": "Show up",
-        "body": "Register and keep it in your calendar."
+        "title": "Go, then come back",
+        "body": "Afterwards, follow the same people in their community and build the next one."
       }
     },
-    "liveTitle": "What is on right now?",
-    "liveBody": "The event list is intentionally empty in this build; the first get-togethers appear when the next phase ships.",
-    "liveCta": "Go to Discover"
+    "emptyBody": "This build is not connected to real data yet; what you see here is a sample.",
+    "weeklyTitle": "One pick every Friday",
+    "weeklyBody": "Each week a few selected gatherings appear here — not hundreds of loosely related options."
   },
   "discover": {
-    "title": "Find something for tonight",
-    "lead": "Change a filter and the results follow immediately.",
-    "filters": "Filters",
-    "city": "City",
-    "category": "Category",
-    "when": "When",
-    "format": "Format",
+    "title": "What is on tonight?",
+    "lead": "Browse everything, or narrow it to your city and the things you actually care about.",
+    "searchPlaceholder": "Gathering, community, or neighbourhood",
+    "categoryLabel": "Category",
+    "cityLabel": "City",
+    "whenLabel": "When",
+    "priceLabel": "Price",
+    "formatLabel": "Format",
+    "sortLabel": "Sort",
     "anyCity": "Any city",
-    "anyCategory": "Any category",
     "anyTime": "Any time",
+    "anyPrice": "Any price",
     "anyFormat": "Any format",
     "thisWeek": "This week",
     "thisMonth": "This month",
-    "inPerson": "In person",
-    "online": "Online",
-    "results": "{count} results",
-    "resultsOne": "1 result",
-    "emptyTitle": "No events yet",
-    "emptyBody": "The filters are ready. As soon as the first events are published they show up right here.",
-    "emptyReset": "Clear filters",
-    "loadingTitle": "Fetching events"
+    "freeOnly": "Free only",
+    "paidOnly": "Paid only",
+    "sortSoonest": "Soonest",
+    "sortPopular": "Most popular",
+    "sortNewest": "Newest",
+    "results": "{count} gatherings",
+    "resultsFor": "for “{query}”",
+    "filters": "Filters",
+    "clear": "Clear filters",
+    "emptyTitle": "Nothing matches those filters",
+    "emptyBody": "Narrow filters can rule everything out. Remove one and look again.",
+    "emptyReset": "Clear filters"
+  },
+  "event": {
+    "breadcrumbEvents": "Gatherings",
+    "about": "About this gathering",
+    "whatToExpect": "What to expect",
+    "hostedBy": "Hosted by",
+    "charityNote": "This host has run several gatherings that went well.",
+    "joinCta": "Take a spot",
+    "joinedCta": "You are in",
+    "saveCta": "Save",
+    "savedCta": "Saved",
+    "shareCta": "Share",
+    "fullCta": "This one is full",
+    "spots": "{count} spots",
+    "spotsOf": "{registered} of {capacity} spots",
+    "spotsLeft": "{count} spots left",
+    "capacityFull": "Full",
+    "dateAndTime": "When",
+    "location": "Where",
+    "price": "Price",
+    "formatLabel": "Format",
+    "communityLabel": "Community",
+    "moreLikeThis": "You might also like",
+    "moreLikeThisHint": "From the same category or city.",
+    "demoNotice": "This page is a sample; real registration arrives with a later product phase.",
+    "calendarNote": "Adds to your calendar — no separate reminder needed.",
+    "attendeeNote": "{count} people have taken a spot."
   },
   "calendar": {
     "title": "Month calendar",
-    "lead": "You can page through months already; events will land on this grid once they exist.",
+    "lead": "Page through months; gatherings sit on their own days.",
     "previous": "Previous month",
     "next": "Next month",
     "today": "Today",
-    "monthLabel": "{month} {year}",
     "weekdays": {
       "sun": "Sun",
       "mon": "Mon",
@@ -170,21 +202,49 @@
       "fri": "Fri",
       "sat": "Sat"
     },
-    "noEvents": "No events this month",
-    "noEventsHint": "Try the Discover filters, or page to another month."
+    "selectedDay": "Events on {day}",
+    "noEvents": "No gatherings on this day",
+    "noEventsHint": "Pick another day, or change the month.",
+    "legend": "One colour per category",
+    "dayEvents": "{count} gatherings",
+    "viewEvent": "View gathering",
+    "listTitle": "Everything this month",
+    "listEmpty": "Nothing this month",
+    "listEmptyHint": "Try another month."
   },
   "communities": {
-    "title": "Communities",
-    "lead": "Groups people have built around an interest, each with its own events.",
-    "emptyTitle": "No communities yet",
-    "emptyBody": "Creating a community opens in a later phase. Until then, you can browse events.",
-    "cta": "Browse events"
+    "title": "Communities people built",
+    "lead": "A community is where someone is there between gatherings, too.",
+    "searchPlaceholder": "Search communities",
+    "allCities": "All cities",
+    "members": "{count} members",
+    "events": "{count} gatherings",
+    "viewCta": "View community",
+    "emptyTitle": "No community matches",
+    "emptyBody": "Try another name, or see them all.",
+    "emptyReset": "Show all",
+    "featuredTitle": "Community of the week",
+    "sortMembers": "Most members",
+    "sortEvents": "Most gatherings"
+  },
+  "community": {
+    "members": "Members",
+    "upcoming": "Upcoming gatherings",
+    "past": "Past",
+    "joinCta": "Join community",
+    "joinedCta": "Joined",
+    "shareCta": "Share",
+    "noUpcoming": "Nothing coming up yet",
+    "noUpcomingBody": "New gatherings show up right here.",
+    "noPast": "Nothing has happened yet",
+    "membersNote": "This community is a sample; real membership arrives with a later phase.",
+    "backToCommunities": "All communities"
   },
   "about": {
     "title": "What Dorehami is for",
-    "lead": "One straightforward place to find real events and the people who gather around a shared interest.",
+    "lead": "One straightforward place to find real gatherings and the people who gather around a shared interest.",
     "whyTitle": "Why Dorehami",
-    "whyBody": "Most of the time, finding a good get-together is harder than attending it. Dorehami does that one job: show what is happening, who is coming, and how to save a spot — clearly, in Persian and English.",
+    "whyBody": "Most of the time, finding a good gathering is harder than attending it. Dorehami does that one job: show what is happening, who is coming, and how to save a spot.",
     "principlesTitle": "How we work",
     "principles": {
       "honest": {
@@ -201,7 +261,12 @@
       }
     },
     "scopeTitle": "What this build is not",
-    "scopeBody": "This build is the technical foundation and design system. Accounts, events, and communities arrive in later phases; there is no content data in this build."
+    "scopeBody": "This build is the technical foundation and design system. Accounts, real registration, and real events arrive in later phases; the events you see are samples.",
+    "numbers": {
+      "events": "sample gatherings",
+      "cities": "cities",
+      "categories": "categories"
+    }
   },
   "help": {
     "title": "Help",
@@ -209,19 +274,23 @@
     "faq": {
       "account": {
         "q": "Do I need an account to browse?",
-        "a": "No. Browsing events is open. Registering will need an account, which arrives in a later phase."
+        "a": "No. Browsing is open. Registering will need an account, which arrives in a later phase."
       },
       "when": {
-        "q": "Why do I see no events?",
-        "a": "This build covers the technical foundation and design system; nothing has been published yet. The filters and pages fill up with the first real content."
+        "q": "Why are these events samples?",
+        "a": "This build covers the technical foundation and design system. The events and communities are samples so the interface can be reviewed against realistic content; real data replaces them at launch."
       },
       "privacy": {
-        "q": "Will the organizer see my phone number?",
-        "a": "No. Organizers see an attendee list without personal details."
+        "q": "Will the host see my phone number?",
+        "a": "No. Hosts see an attendee list without personal details."
       },
       "language": {
         "q": "Is the calendar Gregorian or Jalali?",
         "a": "It follows the page language: Persian shows Jalali dates, English shows Gregorian."
+      },
+      "host": {
+        "q": "How do I host my own gathering?",
+        "a": "Hosting opens together with host profiles in a later phase. Until then you can join other people's gatherings."
       },
       "contact": {
         "q": "How do I report something?",
@@ -233,9 +302,11 @@
   },
   "design": {
     "title": "The Dorehami design system",
-    "lead": "Every component comes from central tokens: colour, type, spacing, radius, and motion. This page is the living guide.",
+    "lead": "Everything comes from central tokens: colour, type, spacing, radius, and motion. This page is the living guide.",
     "colorsTitle": "Colour",
     "colorsLead": "A colour means the same thing in both themes; only its value changes.",
+    "brandTitle": "Brand colour",
+    "brandLead": "#ff3030 is the identity colour. Text on it uses the 700 step so AA contrast holds.",
     "typeTitle": "Typography",
     "typeLead": "Vazirmatn for Persian, Inter for Latin — both variable and hosted on this domain.",
     "spacingTitle": "Spacing and radius",
@@ -244,7 +315,13 @@
     "selectionTitle": "Selection",
     "feedbackTitle": "Feedback",
     "statesTitle": "States",
-    "navigationTitle": "Navigation"
+    "navigationTitle": "Navigation",
+    "categoriesTitle": "Categories",
+    "categoriesLead": "Each category has its own hue and icon; colour is never the only signal.",
+    "cardsTitle": "Event cards",
+    "cardsLead": "Three shapes for three jobs: a large card, a compact row, a portrait card.",
+    "motionTitle": "Motion",
+    "motionLead": "Every transition is under 420ms and is disabled by prefers-reduced-motion."
   },
   "ui": {
     "button": {
@@ -267,8 +344,8 @@
       "placeholder": "Choose a city"
     },
     "dialog": {
-      "title": "New get-together",
-      "body": "Creating a get-together opens in a later phase. This dialog demonstrates the behaviour: focus stays inside and Escape closes it.",
+      "title": "New gathering",
+      "body": "Creating a gathering opens in a later phase. This dialog demonstrates the behaviour: focus stays inside and Escape closes it.",
       "trigger": "Open dialog",
       "close": "Close"
     },
@@ -283,8 +360,8 @@
       "upcoming": "Upcoming",
       "past": "Past",
       "saved": "Saved",
-      "upcomingBody": "Upcoming events are listed here.",
-      "pastBody": "Events that have finished stay here.",
+      "upcomingBody": "Upcoming gatherings are listed here.",
+      "pastBody": "Gatherings that have finished stay here.",
       "savedBody": "The things you kept are collected here."
     },
     "badge": {
@@ -292,7 +369,8 @@
       "soon": "Soon",
       "full": "Full",
       "online": "Online",
-      "inPerson": "In person"
+      "inPerson": "In person",
+      "free": "Free"
     },
     "avatar": {
       "label": "User image",
@@ -338,20 +416,27 @@
     "preview": "Preview",
     "previewNote": "This is the signed-in shell. Sign-in and accounts arrive in a later phase; nothing is read or stored.",
     "shellLabel": "Account navigation",
-    "overview": "Overview",
+    "overview": "My gatherings",
     "preferences": "Display preferences",
     "backToSite": "Back to the site",
-    "overviewTitle": "How is your day shaping up?",
-    "overviewLead": "Once accounts are live, this area shows your upcoming events and invitations.",
-    "emptyUpcoming": "Nothing coming up",
-    "emptyUpcomingBody": "When you register for a get-together, it appears here.",
-    "exploreCta": "Find events",
+    "greeting": "Hi, Sara",
+    "overviewTitle": "What does this week look like?",
+    "overviewLead": "The gatherings you have a spot in, all in one place.",
+    "nextUp": "Next up",
+    "upcomingTitle": "Upcoming",
+    "upcomingCount": "{count} gatherings",
+    "savedTitle": "Saved",
+    "savedEmpty": "Nothing saved yet",
+    "savedEmptyBody": "Tap the bookmark on any gathering to find it here later.",
+    "exploreCta": "Find gatherings",
     "prefsTitle": "Display preferences",
     "prefsLead": "These settings work right now and are stored in this browser.",
     "languageLabel": "Interface language",
     "languageHint": "Changing the language takes this same page to the other locale.",
     "themeLabel": "Theme",
-    "themeHint": "Light is the default; your choice stays in this browser."
+    "themeHint": "Light is the default; your choice stays in this browser.",
+    "calendarPrefLabel": "Calendar",
+    "profileNote": "A real profile arrives together with authentication in a later phase."
   },
   "theme": {
     "light": "Light",
@@ -365,6 +450,29 @@
   "datetime": {
     "today": "Today",
     "tomorrow": "Tomorrow",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "inDays": "in {count} days",
+    "daysAgo": "{count} days ago",
+    "minutes": "{count} min",
+    "hours": "{count} hr"
+  },
+  "category": {
+    "label": "Category",
+    "music": "Music",
+    "outdoors": "Outdoors",
+    "learning": "Learning",
+    "food": "Food",
+    "tech": "Tech",
+    "culture": "Culture",
+    "sport": "Sport",
+    "craft": "Craft",
+    "musicDesc": "Small concerts and listening nights",
+    "outdoorsDesc": "Mountains, city and open air",
+    "learningDesc": "Workshops and learning circles",
+    "foodDesc": "Eating together and discovering flavour",
+    "techDesc": "Technical conversation, no ceremony",
+    "cultureDesc": "Books, photography and the city",
+    "sportDesc": "Moving together outdoors",
+    "craftDesc": "Making something with your hands"
   }
 }

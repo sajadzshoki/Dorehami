@@ -2,6 +2,9 @@
 // Living design guide. Every component on this page is the real component, not a
 // screenshot: if a token or a variant breaks, this page shows it. Controls are
 // functional (dialog opens, toasts fire, tabs switch) — nothing here is a mock.
+import { demoCommunities, demoEvents } from '~/data/events'
+import { categories } from '~/config/categories'
+
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 
@@ -14,12 +17,21 @@ const activeLocale = computed(() => (locale.value === 'fa' ? 'fa' : 'en'))
 
 const colorGroups = [
   {
+    title: 'brand',
+    swatches: [
+      { token: '--brand', label: 'brand (#ff3030)' },
+      { token: '--accent', label: 'accent (AA fill)' },
+      { token: '--brand-soft', label: 'soft' },
+      { token: '--brand-tint', label: 'tint' },
+    ],
+  },
+  {
     title: 'surface',
     swatches: [
       { token: '--surface-canvas', label: 'canvas' },
       { token: '--surface-raised', label: 'raised' },
       { token: '--surface-sunken', label: 'sunken' },
-      { token: '--surface-accent-soft', label: 'accent-soft' },
+      { token: '--surface-warm', label: 'warm' },
     ],
   },
   {
@@ -43,10 +55,10 @@ const colorGroups = [
 ]
 
 const typeScale = [
-  { token: '--text-display', sample: 'home.title' },
+  { token: '--text-display', sample: 'home.heroTitle' },
   { token: '--text-3xl', sample: 'about.title' },
   { token: '--text-xl', sample: 'design.buttonsTitle' },
-  { token: '--text-base', sample: 'home.lead' },
+  { token: '--text-base', sample: 'home.heroBody' },
   { token: '--text-sm', sample: 'about.whyBody' },
 ]
 
@@ -74,6 +86,11 @@ const dropdownItems = computed(() => [
   { id: 'delete', label: t('ui.dropdown.delete'), icon: 'close' as const, danger: true },
 ])
 
+// The page renders the real components against the real demo content, so the guide
+// cannot drift from the product.
+const sampleEvent = demoEvents[0]!
+const sampleCommunity = demoCommunities[0]!
+
 const { show } = useAppToast()
 
 function notify() {
@@ -83,9 +100,17 @@ function notify() {
 
 <template>
   <div class="page-container py-12">
-    <header class="max-w-[60ch]">
-      <h1 class="text-3xl font-semibold text-ink">{{ t('design.title') }}</h1>
-      <p class="mt-2 text-muted">{{ t('design.lead') }}</p>
+    <header class="max-w-[64ch]">
+      <p
+        class="inline-flex items-center gap-1.5 rounded-pill bg-brand-soft px-3 py-1.5 text-2xs font-bold text-brand-strong"
+      >
+        <span class="size-2 rounded-pill bg-brand" aria-hidden="true" />
+        #ff3030
+      </p>
+      <h1 class="mt-3 text-3xl font-black leading-tight tracking-tight text-ink sm:text-4xl">
+        {{ t('design.title') }}
+      </h1>
+      <p class="mt-2 text-sm text-muted sm:text-base">{{ t('design.lead') }}</p>
       <p class="mt-3 text-sm text-subtle">
         {{ t('design.colorsLead') }} —
         <NuxtLink :to="localePath('/about')" class="text-link">{{ t('nav.about') }}</NuxtLink>
@@ -94,14 +119,18 @@ function notify() {
 
     <!-- Colour ------------------------------------------------------------ -->
     <section class="mt-12" :aria-labelledby="'design-colors'">
-      <h2 id="design-colors" class="text-xl font-semibold text-ink">{{ t('design.colorsTitle') }}</h2>
-      <div class="mt-4 grid gap-6 md:grid-cols-3">
-        <div v-for="group in colorGroups" :key="group.title" class="rounded-lg border border-subtle-line bg-raised p-4">
+      <h2 id="design-colors" class="text-xl font-extrabold text-ink">{{ t('design.colorsTitle') }}</h2>
+      <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div
+          v-for="group in colorGroups"
+          :key="group.title"
+          class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70"
+        >
           <h3 class="text-xs font-semibold uppercase tracking-[var(--tracking-wide)] text-subtle">{{ group.title }}</h3>
           <ul class="mt-3 flex flex-col gap-2">
             <li v-for="swatch in group.swatches" :key="swatch.token" class="flex items-center gap-3">
               <span
-                class="size-9 shrink-0 rounded-sm border border-subtle-line"
+                class="size-9 shrink-0 rounded-sm ring-1 ring-subtle-line"
                 :style="{ background: `var(${swatch.token})` }"
                 aria-hidden="true"
               />
@@ -112,11 +141,91 @@ function notify() {
       </div>
     </section>
 
+    <!-- Brand colour ------------------------------------------------------ -->
+    <section class="mt-10" aria-labelledby="design-brand">
+      <h2 id="design-brand" class="text-xl font-extrabold text-ink">{{ t('design.brandTitle') }}</h2>
+      <p class="mt-1.5 max-w-[62ch] text-sm text-muted">{{ t('design.brandLead') }}</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-[1.2fr_1fr]">
+        <div class="flex items-center justify-between gap-4 rounded-xl bg-brand p-5 text-white">
+          <div>
+            <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] opacity-80">--brand</p>
+            <p class="mt-1 text-lg font-extrabold">#ff3030</p>
+          </div>
+          <UiAppIcon name="flame" :size="40" class="opacity-80" />
+        </div>
+        <div class="flex items-center justify-between gap-4 rounded-xl bg-accent p-5 text-on-accent">
+          <div>
+            <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] opacity-80">--accent</p>
+            <p class="mt-1 text-lg font-extrabold">#c81e1e</p>
+          </div>
+          <span class="rounded-pill bg-white/15 px-2.5 py-1 text-2xs font-bold">AA 5.74:1</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Categories -------------------------------------------------------- -->
+    <section class="mt-10" aria-labelledby="design-categories">
+      <h2 id="design-categories" class="text-xl font-extrabold text-ink">{{ t('design.categoriesTitle') }}</h2>
+      <p class="mt-1.5 max-w-[62ch] text-sm text-muted">{{ t('design.categoriesLead') }}</p>
+      <ul class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <li
+          v-for="category in categories"
+          :key="category.id"
+          class="rounded-lg p-3.5 ring-1 ring-inset ring-ink/5"
+          :class="category.bg"
+        >
+          <UiAppIcon :name="category.icon" :size="20" :class="category.fg" />
+          <p class="mt-2 text-sm font-bold text-ink">{{ t(category.labelKey) }}</p>
+          <p class="text-2xs text-muted">{{ t(category.descriptionKey) }}</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Cards ------------------------------------------------------------- -->
+    <section class="mt-10" aria-labelledby="design-cards">
+      <h2 id="design-cards" class="text-xl font-extrabold text-ink">{{ t('design.cardsTitle') }}</h2>
+      <p class="mt-1.5 max-w-[62ch] text-sm text-muted">{{ t('design.cardsLead') }}</p>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr]">
+        <UiAppEventCard :event="sampleEvent" variant="portrait" />
+        <UiAppEventCard :event="sampleEvent" variant="compact" />
+        <div class="flex flex-col gap-3 rounded-xl bg-raised p-4 ring-1 ring-subtle-line/70">
+          <div class="flex items-center gap-3">
+            <UiAppDateBadge :date="sampleEvent.startsAt" tone="soft" />
+            <UiAppDateBadge :date="sampleEvent.startsAt" tone="paper" />
+            <UiAppDateBadge :date="sampleEvent.startsAt" tone="ink" />
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <UiAppCategoryChip :category="sampleEvent.category" />
+            <UiAppBadge tone="success" dot>{{ t('ui.badge.new') }}</UiAppBadge>
+            <UiAppBadge tone="warning">{{ t('ui.badge.soon') }}</UiAppBadge>
+          </div>
+          <div class="mt-auto flex items-center gap-2">
+            <UiAppCommunityMark :community="sampleCommunity" variant="bare" />
+            <UiAppAvatar :name="'سارا احمدی'" size="sm" />
+            <UiAppAvatar :name="'Negar Shafiei'" size="sm" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Motion ------------------------------------------------------------ -->
+    <section class="mt-10" aria-labelledby="design-motion">
+      <h2 id="design-motion" class="text-xl font-extrabold text-ink">{{ t('design.motionTitle') }}</h2>
+      <p class="mt-1.5 max-w-[62ch] text-sm text-muted">{{ t('design.motionLead') }}</p>
+      <div class="mt-4 flex flex-wrap gap-2 text-2xs font-semibold text-muted">
+        <code class="rounded-pill bg-sunken px-2.5 py-1">--duration-fast 120ms</code>
+        <code class="rounded-pill bg-sunken px-2.5 py-1">--duration-base 180ms</code>
+        <code class="rounded-pill bg-sunken px-2.5 py-1">--duration-slow 280ms</code>
+        <code class="rounded-pill bg-sunken px-2.5 py-1">--duration-slower 420ms</code>
+        <code class="rounded-pill bg-sunken px-2.5 py-1">--ease-spring</code>
+      </div>
+    </section>
+
     <!-- Typography -------------------------------------------------------- -->
     <section class="mt-12" :aria-labelledby="'design-type'">
-      <h2 id="design-type" class="text-xl font-semibold text-ink">{{ t('design.typeTitle') }}</h2>
+      <h2 id="design-type" class="text-xl font-extrabold text-ink">{{ t('design.typeTitle') }}</h2>
       <p class="mt-2 max-w-[60ch] text-sm text-muted">{{ t('design.typeLead') }}</p>
-      <dl class="mt-4 divide-y divide-subtle-line rounded-lg border border-subtle-line bg-raised">
+      <dl class="mt-4 divide-y divide-subtle-line rounded-lg bg-raised ring-1 ring-subtle-line/70">
         <div
           v-for="step in typeScale"
           :key="step.token"
@@ -132,9 +241,9 @@ function notify() {
 
     <!-- Spacing & radius -------------------------------------------------- -->
     <section class="mt-12" :aria-labelledby="'design-space'">
-      <h2 id="design-space" class="text-xl font-semibold text-ink">{{ t('design.spacingTitle') }}</h2>
-      <div class="mt-4 grid gap-6 md:grid-cols-2">
-        <div class="rounded-lg border border-subtle-line bg-raised p-4">
+      <h2 id="design-space" class="text-xl font-extrabold text-ink">{{ t('design.spacingTitle') }}</h2>
+      <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <div class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70">
           <ul class="flex flex-col gap-2">
             <li v-for="token in spaces" :key="token" class="flex items-center gap-3">
               <code class="w-20 shrink-0 text-xs text-subtle">{{ token }}</code>
@@ -142,7 +251,7 @@ function notify() {
             </li>
           </ul>
         </div>
-        <div class="rounded-lg border border-subtle-line bg-raised p-4">
+        <div class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70">
           <ul class="flex flex-wrap items-end gap-4">
             <li v-for="token in radii" :key="token" class="flex flex-col items-center gap-2">
               <span
@@ -159,8 +268,8 @@ function notify() {
 
     <!-- Buttons ----------------------------------------------------------- -->
     <section class="mt-12" :aria-labelledby="'design-buttons'">
-      <h2 id="design-buttons" class="text-xl font-semibold text-ink">{{ t('design.buttonsTitle') }}</h2>
-      <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-subtle-line bg-raised p-5">
+      <h2 id="design-buttons" class="text-xl font-extrabold text-ink">{{ t('design.buttonsTitle') }}</h2>
+      <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-raised p-5 ring-1 ring-subtle-line/70">
         <UiAppButton>{{ t('ui.button.primary') }}</UiAppButton>
         <UiAppButton variant="secondary">{{ t('ui.button.secondary') }}</UiAppButton>
         <UiAppButton variant="ghost">{{ t('ui.button.ghost') }}</UiAppButton>
@@ -173,8 +282,8 @@ function notify() {
 
     <!-- Inputs ------------------------------------------------------------ -->
     <section class="mt-12" :aria-labelledby="'design-inputs'">
-      <h2 id="design-inputs" class="text-xl font-semibold text-ink">{{ t('design.inputsTitle') }}</h2>
-      <div class="mt-4 grid gap-5 rounded-lg border border-subtle-line bg-raised p-5 sm:grid-cols-2">
+      <h2 id="design-inputs" class="text-xl font-extrabold text-ink">{{ t('design.inputsTitle') }}</h2>
+      <div class="mt-4 grid gap-5 rounded-lg bg-raised p-5 ring-1 ring-subtle-line/70 sm:grid-cols-2">
         <UiAppInput
           v-model="inputValue"
           :label="t('ui.input.label')"
@@ -198,7 +307,7 @@ function notify() {
 
     <!-- Selection --------------------------------------------------------- -->
     <section class="mt-12" :aria-labelledby="'design-selection'">
-      <h2 id="design-selection" class="text-xl font-semibold text-ink">{{ t('design.selectionTitle') }}</h2>
+      <h2 id="design-selection" class="text-xl font-extrabold text-ink">{{ t('design.selectionTitle') }}</h2>
       <div class="mt-4 grid gap-6 rounded-lg border border-subtle-line bg-raised p-5 lg:grid-cols-2">
         <div>
           <h3 class="text-sm font-semibold text-ink">{{ t('ui.tabs.label') }}</h3>
@@ -234,7 +343,7 @@ function notify() {
 
     <!-- Feedback ---------------------------------------------------------- -->
     <section class="mt-12" :aria-labelledby="'design-feedback'">
-      <h2 id="design-feedback" class="text-xl font-semibold text-ink">{{ t('design.feedbackTitle') }}</h2>
+      <h2 id="design-feedback" class="text-xl font-extrabold text-ink">{{ t('design.feedbackTitle') }}</h2>
       <div class="mt-4 grid gap-3 lg:grid-cols-2">
         <UiAppAlert tone="info" :title="t('ui.alert.infoTitle')" dismissible>{{ t('ui.alert.infoBody') }}</UiAppAlert>
         <UiAppAlert tone="success" :title="t('ui.alert.successTitle')">{{ t('ui.alert.successBody') }}</UiAppAlert>
@@ -249,7 +358,7 @@ function notify() {
 
     <!-- States ------------------------------------------------------------ -->
     <section class="mt-12" :aria-labelledby="'design-states'">
-      <h2 id="design-states" class="text-xl font-semibold text-ink">{{ t('design.statesTitle') }}</h2>
+      <h2 id="design-states" class="text-xl font-extrabold text-ink">{{ t('design.statesTitle') }}</h2>
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
         <div class="rounded-lg border border-subtle-line bg-raised p-5">
           <h3 class="text-sm font-semibold text-ink">{{ t('ui.loading.title') }}</h3>

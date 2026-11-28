@@ -19,6 +19,8 @@ const props = withDefaults(
     error?: string
     disabled?: boolean
     required?: boolean
+    /** Hide the visible label but keep it for assistive tech. */
+    hideLabel?: boolean
   }>(),
   {
     modelValue: '',
@@ -34,7 +36,9 @@ const selectId = computed(() => props.id ?? `select-${uid}`)
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <label :for="selectId" class="text-sm font-medium text-ink">{{ props.label }}</label>
+    <label :for="selectId" :class="props.hideLabel ? 'sr-only' : 'text-sm font-medium text-ink'">{{
+      props.label
+    }}</label>
     <div class="relative">
       <select
         :id="selectId"
@@ -42,7 +46,7 @@ const selectId = computed(() => props.id ?? `select-${uid}`)
         :disabled="props.disabled"
         :required="props.required"
         :aria-invalid="props.error ? 'true' : undefined"
-        class="h-11 w-full appearance-none rounded-md border border-strong bg-raised ps-3 pe-9 text-sm text-ink transition-colors duration-[var(--duration-fast)] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-subtle"
+        class="h-11 w-full appearance-none rounded-pill border border-subtle-line bg-raised ps-4 pe-9 text-sm text-ink transition-colors duration-[var(--duration-fast)] hover:border-strong focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-subtle"
         @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
       >
         <option v-for="option in props.options" :key="option.value" :value="option.value" :disabled="option.disabled">

@@ -135,9 +135,38 @@ all were executed on the production build from this commit.
 10. **Production build** — **Verified & passing.** `pnpm build` completes;
     `pnpm check` (lint, strict typecheck, 36 unit tests, token check, config check,
     secret scan, build) is green; `pnpm test:integration` passes 13/13 against a
-    throwaway PostgreSQL; `pnpm ui:check` 44/44 against the built server.
+    throwaway PostgreSQL; `pnpm ui:check` was 44/44 at the Phase 2 gate and is
+    **70/70** after the UI Redesign phase (the suite grew with the redesign, §AC-RD).
 11. **Scope discipline** — **Verified & passing.** No authentication, sessions,
     profiles, events, communities, messaging, notifications, API business logic or
     product-domain tables. The only interactive data is display preference
     (locale cookie, theme storage) and client-side filter state. `/app` is labelled
     as a shell preview in visible copy and marked `noindex`.
+
+## UI Redesign phase (AC-RD)
+
+The redesign acceptance criteria. Each row names the requirement and how it is
+proven; nothing here is marked passing on visual impression alone.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| RD-1 | Brand primary is exactly `#ff3030`, with a full accessible system (primary/hover, accents, status, surfaces, borders, text, light + dark) | **Verified & passing** | `--brand: #ff3030` in `tokens.css`; `pnpm tokens:check` asserts the value, that the interactive fill is a different, AA-safe step, and that **21 pairs per theme** meet WCAG 2.2 AA. `ui:check` finds `#ff3030` in the shipped CSS. |
+| RD-2 | Light-first theme; dark derived from the same hues | **Verified & passing** | `colorMode.preference: 'light'`; both themes are token-only overrides; contrast is machine-checked in both; the design guide renders the live values. |
+| RD-3 | Persian-first: `/fa` default, no English placeholder copy, native Persian rewrite, no LTR leftovers | **Verified & passing** | Bare URL 302s to `/fa`; `tokens:check` enforces key/placeholder parity and rejects Persian values that merely copy English; `ui:check` scans 12 Persian routes for untranslated interface strings and asserts `dir="rtl"` server-side; all layout uses logical properties (grep-clean for `ml-`/`pr-`/`left-`/`right-`). |
+| RD-4 | Persian dates, digits and calendar interactions are native | **Verified & passing** | Jalali month grid, Persian digits in `<time>`, Saturday week start in `fa` and Sunday in `en`, `Asia/Tehran` display zone; 36 unit tests cover the calendar maths; `ui:check` asserts the fa/en digit difference. |
+| RD-5 | Event discovery with photography, varied aspect ratios, category markers, editorial sections, date treatments | **Verified & passing** | `UiAppEventCard` (portrait/wide/compact), `UiAppDateBadge` (4 tones), `UiAppCategoryChip`, `UiAppRail`, editorial panels; `ui:check` asserts a mixed-composition homepage and 10 server-rendered discovery cards. |
+| RD-6 | Local, replaceable image asset system; no repetition, no random stock | **Verified & passing** | `scripts/media-build.mjs` → 61 WebP variants + typed manifest; `UiAppImage` emits `srcset`; `ui:check` asserts every image on every page is responsive and that **no page repeats a media source**. |
+| RD-7 | No invented backend or data-model change for visuals | **Verified & passing** | Sample content lives in `app/data/events.ts` and is imported by pages only; there is no fetch, no API route, no migration and no schema change in this phase (`git diff --stat` touches no `server/` or `db/` file). |
+| RD-8 | Varied shapes without overusing gradients, glass, blobs or shadows | **Verified & passing (by construction)** | Seven radius steps, `.corner-leaf` / `.corner-arch` organic crops, circular community marks, four date-badge tones; shadows are limited to hover/floating surfaces and dialogs; no gradient is used as a surface fill (only the photo scrim and the theme-preview swatch). |
+| RD-9 | One icon package, consistent stroke, no emoji or Unicode glyphs, correct RTL sizing | **Verified & passing** | `@tabler/icons-vue` behind `UiAppIcon` (one stroke width, filled variants only for selected state); `ui:check` fails if any emoji appears in the rendered interface. |
+| RD-10 | Every implemented route redesigned, each with its own composition; states and controls covered | **Verified & passing** | 12 routes (two new detail routes) with distinct compositions; `ui:check` renders all of them in both locales and asserts one `h1`, landmarks, skip link and no placeholder links; empty, loading, error and success states exist as components and are exercised in the guide. |
+| RD-11 | Mobile-first, RTL bottom navigation, touch targets, no horizontal overflow, desktop intentional | **Verified & passing (markup + CSS level)** | Four-tab bottom nav with safe-area padding and 68 px targets; rails scroll with snap; filters collapse into a disclosure below `lg`; the header nav and bottom nav are mutually exclusive. Horizontal overflow cannot be measured without a browser — see the limitation below. |
+| RD-12 | Subtle, purposeful motion that respects reduced motion | **Verified & passing** | Token-bounded durations (120–420 ms) for hover lift, image zoom, arrow nudge, chip state, disclosure and route cross-fade; the global `prefers-reduced-motion` rule collapses durations to 1 ms. |
+| RD-13 | Gates green, docs updated, single named commit, pushed | **Verified & passing** | `pnpm check` green; `tokens:check` 16/16; `ui:check` 70/70; `test:integration` 13/13; `DESIGN-TOKENS.md`, `UI-SHELL.md` and `PROJECT-STATUS.md` §0 rewritten; committed and pushed as `feat: redesign the interface around Persian-first discovery`. |
+
+**Known limitation (not waived).** This host has no Docker daemon and no headless
+browser, so this phase could **not** produce screenshots, measure rendered overflow,
+or run an axe audit. RD-11's overflow clause is therefore verified at the markup and
+CSS level only, and the redesign is reviewed against the live preview. A
+browser-based visual and axe pass remains part of the Phase 8 launch gate
+(AC-PLAT 21), not something this phase claims to have done.

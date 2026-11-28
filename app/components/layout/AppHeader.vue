@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Public header: desktop navigation, language and theme controls, and a mobile
-// menu. Every destination is a real route (no dead links), the current page is
-// marked with `aria-current`, and the mobile panel is a disclosure with proper
-// expanded state rather than a hidden div.
+// Public header. Search is a real form that submits to the discovery route (so it
+// works without JS and the URL is shareable), navigation is a pill "island", and
+// the mobile bar carries only what a thumb needs: brand, search, menu.
 import { primaryNav, secondaryNav } from '~/config/navigation'
 
 const { t } = useI18n()
@@ -11,9 +10,16 @@ const route = useRoute()
 
 const mobileOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
-const allNav = computed(() => [...primaryNav, ...secondaryNav])
+const query = ref('')
 
+const allNav = computed(() => [...primaryNav, ...secondaryNav])
 const isActive = (to: string) => route.path === localePath(to) || route.path.startsWith(`${localePath(to)}/`)
+
+function submitSearch() {
+  const value = query.value.trim()
+  navigateTo({ path: localePath('/discover'), query: value ? { q: value } : {} })
+  mobileOpen.value = false
+}
 
 // Close the mobile panel on navigation and return focus to its trigger.
 watch(
@@ -34,81 +40,133 @@ function onEscape(event: KeyboardEvent) {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-subtle-line bg-canvas/92 backdrop-blur-sm">
-    <div class="page-container flex h-[var(--layout-header)] items-center gap-3">
+  <header class="sticky top-0 z-40 border-b border-subtle-line/80 bg-canvas/85 backdrop-blur-md">
+    <div class="page-container flex h-[var(--layout-header)] items-center gap-4">
       <LayoutAppLogo />
 
-      <nav :aria-label="t('nav.label')" class="hidden items-center gap-1 md:flex">
+      <!-- Desktop search: a pill field that submits to /discover. -->
+      <form class="ms-2 hidden max-w-md flex-1 lg:block" role="search" @submit.prevent="submitSearch">
+        <label for="header-search" class="sr-only">{{ t('common.search') }}</label>
+        <div class="group relative">
+          <UiAppIcon
+            name="search"
+            :size="18"
+            class="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-subtle transition-colors group-focus-within:text-ink"
+          />
+          <input
+            id="header-search"
+            v-model="query"
+            type="search"
+            :placeholder="t('discover.searchPlaceholder')"
+            class="h-11 w-full rounded-pill border border-subtle-line bg-raised ps-11 pe-24 text-sm text-ink placeholder:text-subtle focus:border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+          />
+          <button
+            type="submit"
+            class="absolute end-1.5 top-1/2 flex h-8 -translate-y-1/2 items-center gap-1.5 rounded-pill bg-accent px-3.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+          >
+            {{ t('home.searchButton') }}
+          </button>
+        </div>
+      </form>
+
+      <nav :aria-label="t('nav.label')" class="ms-auto hidden items-center gap-0.5 md:flex">
         <NuxtLink
           v-for="item in allNav"
           :key="item.to"
           :to="localePath(item.to)"
           :aria-current="isActive(item.to) ? 'page' : undefined"
-          class="rounded-sm px-3 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)] hover:bg-sunken"
-          :class="isActive(item.to) ? 'text-brand' : 'text-muted'"
+          class="relative rounded-pill px-3.5 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)]"
+          :class="isActive(item.to) ? 'text-ink' : 'text-muted hover:text-ink'"
         >
           {{ t(item.labelKey) }}
+          <span
+            v-if="isActive(item.to)"
+            class="absolute inset-x-3.5 -bottom-0.5 h-[2px] rounded-pill bg-brand"
+            aria-hidden="true"
+          />
         </NuxtLink>
       </nav>
 
-      <div class="ms-auto flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 max-md:ms-auto">
         <UiAppLocaleSwitcher class="hidden sm:flex" />
         <UiAppThemeToggle />
-
-        <NuxtLink
+        <UiAppButton
           :to="localePath('/app')"
-          class="hidden h-10 items-center rounded-sm border border-strong px-3 text-sm font-medium text-ink hover:bg-sunken sm:inline-flex"
+          variant="secondary"
+          size="sm"
+          icon="user"
+          class="hidden rounded-pill sm:inline-flex"
         >
           {{ t('app.preview') }}
-        </NuxtLink>
+        </UiAppButton>
 
         <button
           ref="menuButton"
           type="button"
-          class="grid size-10 place-items-center rounded-sm text-ink hover:bg-sunken md:hidden"
+          class="grid size-11 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken md:hidden"
           :aria-expanded="mobileOpen"
           aria-controls="mobile-menu"
           :aria-label="mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')"
           @click="mobileOpen = !mobileOpen"
           @keydown="onEscape"
         >
-          <LayoutAppIcon :name="mobileOpen ? 'close' : 'menu'" :size="20" />
+          <UiAppIcon :name="mobileOpen ? 'close' : 'menu'" :size="22" />
         </button>
       </div>
     </div>
 
-    <!-- Mobile disclosure: an in-flow panel, so no focus is lost when it opens. -->
+    <!-- Mobile disclosure: in-flow, so no focus is lost when it opens. -->
     <Transition
       enter-active-class="transition duration-[var(--duration-base)] ease-[var(--ease-standard)]"
-      enter-from-class="opacity-0 -translate-y-1"
+      enter-from-class="opacity-0 -translate-y-2"
       leave-active-class="transition duration-[var(--duration-fast)] ease-[var(--ease-exit)]"
       leave-to-class="opacity-0"
     >
       <div v-if="mobileOpen" id="mobile-menu" class="border-t border-subtle-line bg-raised md:hidden">
-        <nav :aria-label="t('nav.label')" class="page-container flex flex-col gap-1 py-3">
+        <div class="page-container flex flex-col gap-1 py-4">
+          <form role="search" class="mb-2" @submit.prevent="submitSearch">
+            <label for="mobile-search" class="sr-only">{{ t('common.search') }}</label>
+            <div class="relative">
+              <UiAppIcon
+                name="search"
+                :size="18"
+                class="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-subtle"
+              />
+              <input
+                id="mobile-search"
+                v-model="query"
+                type="search"
+                :placeholder="t('discover.searchPlaceholder')"
+                class="h-12 w-full rounded-pill border border-subtle-line bg-canvas ps-11 pe-4 text-sm text-ink placeholder:text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+              />
+            </div>
+          </form>
+
           <NuxtLink
             v-for="item in allNav"
             :key="item.to"
             :to="localePath(item.to)"
             :aria-current="isActive(item.to) ? 'page' : undefined"
-            class="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium"
-            :class="isActive(item.to) ? 'bg-accent-soft text-brand' : 'text-ink hover:bg-sunken'"
+            class="flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium"
+            :class="isActive(item.to) ? 'bg-brand-soft text-brand-strong' : 'text-ink hover:bg-sunken'"
           >
-            <LayoutAppIcon :name="item.icon" :size="18" />
+            <UiAppIcon :name="item.icon" :size="20" />
             {{ t(item.labelKey) }}
           </NuxtLink>
+
           <NuxtLink
             :to="localePath('/app')"
-            class="mt-2 flex items-center gap-3 rounded-sm border border-strong px-3 py-2.5 text-sm font-medium text-ink hover:bg-sunken"
+            class="mt-2 flex items-center gap-3 rounded-pill border border-subtle-line px-4 py-3 text-sm font-medium text-ink hover:bg-sunken"
           >
-            <LayoutAppIcon name="user" :size="18" />
+            <UiAppIcon name="user" :size="20" />
             {{ t('app.preview') }}
           </NuxtLink>
+
           <div class="mt-3 flex items-center justify-between gap-3 border-t border-subtle-line pt-3 sm:hidden">
             <span class="text-xs font-medium text-subtle">{{ t('common.language') }}</span>
             <UiAppLocaleSwitcher />
           </div>
-        </nav>
+        </div>
       </div>
     </Transition>
   </header>

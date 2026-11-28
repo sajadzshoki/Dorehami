@@ -1,8 +1,14 @@
 <script setup lang="ts">
+// Display preferences. Both controls act immediately and persist (cookie for
+// locale, localStorage for theme) — they are not decorative. The URL is not changed
+// on purpose: this is a preference, so the visitor stays put and the cookie follows.
 definePageMeta({ layout: 'app' })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const colorMode = useColorMode()
+const localePath = useLocalePath()
+const { isRtl } = useDirection()
+const ja = computed(() => locale.value === 'fa')
 
 useSeoMeta({
   title: () => t('meta.app.title'),
@@ -10,53 +16,119 @@ useSeoMeta({
   robots: 'noindex',
 })
 
-// Both controls act immediately and persist (cookie for locale, localStorage for
-// theme) — they are not decorative. The URL is not changed on purpose: this is a
-// preference, so the user stays put and the locale cookie follows them.
 const themes = computed(() => [
-  { value: 'light', label: t('theme.light') },
-  { value: 'dark', label: t('theme.dark') },
-  { value: 'system', label: t('theme.system') },
+  { value: 'light', label: t('theme.light'), icon: 'sun' as const, swatch: ['bg-[#f7f7f9]', 'bg-white', 'bg-ink'] },
+  {
+    value: 'dark',
+    label: t('theme.dark'),
+    icon: 'moon' as const,
+    swatch: ['bg-[#101319]', 'bg-[#181c23]', 'bg-[#f4f5f7]'],
+  },
+  {
+    value: 'system',
+    label: t('theme.system'),
+    icon: 'system' as const,
+    swatch: ['bg-gradient-to-br from-[#f7f7f9] to-[#101319]', 'bg-white', 'bg-[#5b6472]'],
+  },
+])
+
+const profileFacts = computed(() => [
+  { label: t('app.calendarPrefLabel'), value: ja.value ? 'شمسی' : 'Gregorian', icon: 'calendar-day' as const },
+  { label: t('common.language'), value: ja.value ? 'فارسی' : 'English', icon: 'globe' as const },
 ])
 </script>
 
 <template>
-  <div>
+  <div class="pb-4">
     <header class="max-w-[55ch]">
-      <h1 class="text-3xl font-semibold text-ink">{{ t('app.prefsTitle') }}</h1>
-      <p class="mt-2 text-muted">{{ t('app.prefsLead') }}</p>
+      <h1 class="text-3xl font-black leading-tight tracking-tight text-ink">{{ t('app.prefsTitle') }}</h1>
+      <p class="mt-1.5 text-sm text-muted">{{ t('app.prefsLead') }}</p>
     </header>
 
-    <div class="mt-8 max-w-xl rounded-lg border border-subtle-line bg-raised p-5">
-      <div class="flex flex-col gap-6">
-        <div>
-          <p class="text-sm font-medium text-ink">{{ t('app.languageLabel') }}</p>
-          <p class="mb-2 text-xs text-subtle">{{ t('app.languageHint') }}</p>
-          <UiAppLocaleSwitcher />
-        </div>
+    <div class="mt-6 grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
+      <div class="flex flex-col gap-4">
+        <!-- Theme: visual choices, not a list of radio buttons. -->
+        <section class="rounded-xl bg-raised p-4 ring-1 ring-subtle-line/70 sm:p-5" aria-labelledby="theme-heading">
+          <h2 id="theme-heading" class="flex items-center gap-2 text-sm font-extrabold text-ink">
+            <UiAppIcon name="sun" :size="17" class="text-subtle" />
+            {{ t('app.themeLabel') }}
+          </h2>
+          <p class="mt-0.5 text-xs text-subtle">{{ t('app.themeHint') }}</p>
 
-        <div>
-          <p class="text-sm font-medium text-ink">{{ t('app.themeLabel') }}</p>
-          <p class="mb-2 text-xs text-subtle">{{ t('app.themeHint') }}</p>
-          <div class="flex flex-wrap gap-2">
+          <div class="mt-3 grid gap-2.5 sm:grid-cols-3">
             <button
               v-for="theme in themes"
               :key="theme.value"
               type="button"
-              class="h-10 rounded-sm border px-3 text-sm font-medium"
+              class="group rounded-lg border p-2.5 text-start transition-all duration-150"
               :class="
                 colorMode.preference === theme.value
-                  ? 'border-accent bg-accent-soft text-brand'
-                  : 'border-strong bg-raised text-ink hover:bg-sunken'
+                  ? 'border-brand bg-brand-soft shadow-1'
+                  : 'border-subtle-line bg-raised hover:border-strong'
               "
               :aria-pressed="colorMode.preference === theme.value"
               @click="colorMode.preference = theme.value"
             >
-              {{ theme.label }}
+              <span class="flex gap-1 rounded-md border border-ink/5 p-1" :class="theme.swatch[0]">
+                <span class="h-8 flex-1 rounded-sm" :class="theme.swatch[1]" />
+                <span class="w-3 rounded-sm" :class="theme.swatch[2]" />
+              </span>
+              <span class="mt-2 flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-ink">{{ theme.label }}</span>
+                <UiAppIcon
+                  v-if="colorMode.preference === theme.value"
+                  name="check"
+                  :size="14"
+                  class="text-brand-strong"
+                />
+              </span>
             </button>
           </div>
-        </div>
+        </section>
+
+        <!-- Language -->
+        <section class="rounded-xl bg-raised p-4 ring-1 ring-subtle-line/70 sm:p-5" aria-labelledby="language-heading">
+          <h2 id="language-heading" class="flex items-center gap-2 text-sm font-extrabold text-ink">
+            <UiAppIcon name="globe" :size="17" class="text-subtle" />
+            {{ t('app.languageLabel') }}
+          </h2>
+          <p class="mt-0.5 text-xs text-subtle">{{ t('app.languageHint') }}</p>
+          <div class="mt-3">
+            <UiAppLocaleSwitcher />
+          </div>
+        </section>
       </div>
+
+      <!-- Profile: a card that says plainly there is no account yet. -->
+      <aside class="rounded-xl bg-raised p-5 ring-1 ring-subtle-line/70">
+        <div class="flex items-center gap-3">
+          <UiAppAvatar name="سارا احمدی" size="lg" />
+          <div class="min-w-0">
+            <p class="truncate text-base font-extrabold text-ink">{{ t('app.greeting') }}</p>
+            <p class="text-2xs text-subtle">{{ t('app.preview') }}</p>
+          </div>
+        </div>
+        <dl class="mt-4 flex flex-col gap-2.5">
+          <div v-for="fact in profileFacts" :key="fact.label" class="flex items-center justify-between gap-2 text-xs">
+            <dt class="flex items-center gap-1.5 text-subtle">
+              <UiAppIcon :name="fact.icon" :size="14" />
+              {{ fact.label }}
+            </dt>
+            <dd class="font-bold text-ink">{{ fact.value }}</dd>
+          </div>
+        </dl>
+        <p class="mt-4 rounded-md bg-sunken p-3 text-2xs leading-relaxed text-muted">{{ t('app.profileNote') }}</p>
+        <UiAppButton
+          :to="localePath('/app')"
+          variant="ghost"
+          size="sm"
+          block
+          class="mt-2 justify-between"
+          :icon="isRtl ? 'arrow-right' : 'arrow-left'"
+        >
+          {{ t('app.overview') }}
+        </UiAppButton>
+      </aside>
     </div>
   </div>
 </template>

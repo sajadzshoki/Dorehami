@@ -20,7 +20,7 @@ const tones: Record<Tone, string> = {
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-xs font-medium leading-5"
+    class="inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-2xs font-bold leading-5"
     :class="tones[props.tone]"
   >
     <span v-if="props.dot" class="size-1.5 rounded-pill bg-current" aria-hidden="true" />

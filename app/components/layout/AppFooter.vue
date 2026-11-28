@@ -12,16 +12,22 @@ const year = new Date().getFullYear()
     <div class="page-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
       <div class="sm:col-span-2">
         <LayoutAppLogo />
-        <p class="mt-3 max-w-[42ch] text-sm text-muted">{{ tagline }}</p>
-        <p class="mt-4 max-w-[46ch] text-xs text-subtle">{{ t('footer.note') }}</p>
+        <p class="mt-3 max-w-[42ch] text-base font-semibold text-ink">{{ tagline }}</p>
+        <p class="mt-2 max-w-[46ch] text-xs leading-relaxed text-subtle">{{ t('footer.note') }}</p>
+        <p
+          class="mt-4 inline-flex items-center gap-1.5 rounded-pill bg-brand-soft px-2.5 py-1 text-2xs font-bold text-brand-strong"
+        >
+          <span class="size-1.5 rounded-pill bg-brand" aria-hidden="true" />
+          {{ t('common.persian') }} · {{ t('common.english') }}
+        </p>
       </div>
       <nav v-for="group in footerNav" :key="group.titleKey" :aria-label="t(group.titleKey)">
-        <h2 class="text-xs font-semibold uppercase tracking-[var(--tracking-wide)] text-subtle">
+        <h2 class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
           {{ t(group.titleKey) }}
         </h2>
         <ul class="mt-3 flex flex-col gap-2">
           <li v-for="item in group.items" :key="item.to">
-            <NuxtLink :to="localePath(item.to)" class="text-sm text-muted hover:text-ink">
+            <NuxtLink :to="localePath(item.to)" class="text-sm font-medium text-muted hover:text-ink">
               {{ t(item.labelKey) }}
             </NuxtLink>
           </li>

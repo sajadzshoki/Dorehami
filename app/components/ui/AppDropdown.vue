@@ -2,7 +2,7 @@
 // Menu button + menu, following the WAI-ARIA menu-button pattern: ArrowDown/
 // ArrowUp open and move, Home/End jump, Escape closes and restores focus, and a
 // pointer-down outside dismisses. Items are real buttons — no clickable divs.
-import type { IconName } from '~/config/navigation'
+import type { IconName } from '~/components/ui/AppIcon.vue'
 
 export interface DropdownItem {
   id: string

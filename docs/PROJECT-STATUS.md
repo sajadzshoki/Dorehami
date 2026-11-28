@@ -1,27 +1,61 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 1 (technical foundation & infrastructure scaffolding) — implemented and verified to the limit of the Phase 1 host; exit gate reported in §6.** The scaffold exists: pinned Nuxt 4.7.0 + Vue + strict TypeScript + pnpm 12.23.0, a validated environment boundary with production fail-fast, PostgreSQL 18 with Drizzle and a transactional, drill-tested migration path, health/readiness endpoints with honest dependency reporting, structured redacted logging, a four-stage non-root Dockerfile, Compose infrastructure definitions, and CI covering lint/format/typecheck/tests/build/image. **Phase 2 (design system & application shells) is also implemented** — see §0. There are still **no product features, product endpoints or product-domain tables**: the only migration creates the framework table `app_meta`, and the pages are shells with honest empty states.
+**Phase 1 (technical foundation & infrastructure scaffolding) — implemented and verified to the limit of the Phase 1 host; exit gate reported in §6.** The scaffold exists: pinned Nuxt 4.7.0 + Vue + strict TypeScript + pnpm 12.23.0, a validated environment boundary with production fail-fast, PostgreSQL 18 with Drizzle and a transactional, drill-tested migration path, health/readiness endpoints with honest dependency reporting, structured redacted logging, a four-stage non-root Dockerfile, Compose infrastructure definitions, and CI covering lint/format/typecheck/tests/build/image. **Phase 2 (design system & application shells) is implemented, and the UI Redesign phase has since rebuilt those surfaces** — see §0. There are still **no product features, product endpoints or product-domain tables**: the only migration creates the framework table `app_meta`. The pages now render a clearly-labelled sample event/community set for design review; nothing is fetched or persisted.
 
 Of the 13 Phase 1 acceptance criteria, **10 are Verified & passing**. AC-P1 7 (image build/reproducibility/start), 10 (Compose execution) and 11 (deployment parity/rollback by digest) were re-assessed in the Phase 1 follow-up: each is now **verified for the build artifact and blocked only for container execution** — this host has no Docker daemon, no container runtime and no reachable registry. Concretely, and with evidence recorded in AC-P1 7/10/11 and `IMAGE-WORKFLOW.md` §2: two independent image builds are byte-identical (`sha256:749f1494…c69c82`, 15/15 `image:verify` checks), the Compose files validate against the official Compose Specification (28 checks including the schema) and the production overlay is structurally sound, and a full deploy → migrate → health-gate → rollback-by-digest drill passes 16/16 against a real PostgreSQL. What is **not** done, and is not claimed: `docker run`, `docker compose up`, registry pull/push, and named-volume persistence across recreation. CI is still not green because the workflow cannot be committed with the current GitHub token (no `workflows` permission); a maintainer must add it from `docs/operations/CI-WORKFLOW.md`.
 
-## 0. Phase 2 — design system & application shell (implemented)
+## 0. UI Redesign phase — Persian-first discovery interface (implemented)
 
-Phase 2 is implemented and verified on the production build. In scope: the token
-system (light + dark, contrast-checked in both), Persian typography, fa/en routing
-with server-rendered RTL/LTR, a reusable component library, the public shell and
-the authenticated shell preview, and accessibility foundations. Evidence and the
-exact commands are in AC-P2 (`docs/quality/ACCEPTANCE-CRITERIA.md`), with the
-design rationale in `docs/design/DESIGN-TOKENS.md` and `docs/design/UI-SHELL.md`.
+The UI Redesign phase replaced the Phase 2 surfaces with a product-feeling,
+Persian-first discovery experience on the existing foundation. It is **not** a
+rebuild: routes, architecture, the token/contrast approach, locale routing,
+component contracts and the database layer are unchanged.
 
-Numbers: `pnpm tokens:check` 12/12; `pnpm ui:check` 44/44 across 9 routes × 2
-locales; `pnpm test:unit` 36/36 (23 of them new date/calendar tests);
-`pnpm test:integration` 13/13; `pnpm lint`/`pnpm typecheck`/`pnpm build` clean.
+What changed:
 
-Deliberate limits of this phase: there is **no authentication, session, profile,
-event, community, message, notification, API business logic or product-domain
-table**. `/app` is a labelled shell preview (visible copy + `noindex`), and no
-page fabricates content — empty areas explain why they are empty.
+- **Identity** — the brand colour is `#ff3030`. The identity tone and the
+  interactive fill are separated so AA holds: `--brand` is `#ff3030` (marks, date
+  badges, large display type) and `--accent` is `#c81e1e` (5.74:1 with white).
+  Eight category hues give events and communities their own colour.
+- **Persian first** — `/fa` is the default; all copy was rewritten natively in
+  both locales (352 keys, parity and no-copy checks in `tokens:check`). Vazirmatn
+  is declared before Inter so Persian copy always gets Persian shapes while Latin
+  digits keep a UI face. RTL uses logical properties throughout; calendar, rail and
+  “see all” arrows flip with direction.
+- **Local imagery** — 10 generated photographs in `public/media/raw/` are cropped
+  by `scripts/media-build.mjs` into 61 WebP variants across four art directions
+  (`wide`, `card`, `tall`, `square`) at three widths, with a typed manifest at
+  `app/data/media.generated.ts`. `UiAppImage` renders `srcset`/`sizes` and owns the
+  aspect ratio. No page repeats a photo. Replacing the photography with real event
+  media means dropping files in `raw/` and rebuilding — no component changes.
+- **Composition** — every implemented route has its own layout: a discovery hero
+  with a live event card, a featured row plus a compact list, a category grid, a
+  horizontal rail, an online/community split, a dark “how it works” band and an
+  editorial close on the homepage; a mosaic with a sticky filter column on
+  discovery; a month grid with per-day category dots and a day panel on the
+  calendar; a full-bleed photo header with a sticky booking panel on event detail;
+  featured blocks and circular community marks on communities; and two new detail
+  routes (`/events/[id]`, `/communities/[id]`).
+- **Icons** — one library (`@tabler/icons-vue`, 24px grid, 1.75 stroke, ~70 named
+  glyphs plus filled states). No emoji, no Unicode glyphs as icons, no second icon
+  set.
+- **Sample content** — `app/data/events.ts` holds 12 events and 8 communities with
+  invented names, clearly labelled as samples in the UI. It is presentational only:
+  no fetch, no persistence, no API change, no data-model change.
+
+Numbers: `pnpm check` green (lint, typecheck, 36 unit tests, tokens, config, secret
+scan, build); `pnpm tokens:check` 16/16 including **21 contrast pairs per theme**;
+`pnpm ui:check` **70/70** over 12 routes × 2 locales; `pnpm test:integration` 13/13.
+
+Deliberate limits: still **no authentication, session, profile, event persistence,
+community, message, notification, API business logic or product-domain table**.
+`/app` remains a labelled shell preview (visible copy + `noindex`). There is no
+headless browser in this environment, so the checks assert server-rendered HTML and
+the shipped CSS rather than screenshots; visual review happens against the live
+preview.
+
+Design rationale: `docs/design/DESIGN-TOKENS.md` and `docs/design/UI-SHELL.md`.
 
 ## 1. What Phase 0.1 resolved (with evidence)
 - **Version compatibility (technical, evidence-based):** npm registry metadata checked 2026-10-14 — Nuxt 4.6.1 (Node `^22.22.3 || ^24.15.0 || >=26`), @nuxt/ui 4.11.3 on Tailwind v4 (4.3.3), @nuxtjs/i18n 10.6.0, drizzle-orm 0.45.4 (`pg >=8` peer; pg 8.23.1), drizzle-kit 0.31.11, TypeScript 5.9.3 recommended over the new 7.x major. Official docker-library tree maintains PostgreSQL 14–19; **PG 17/18 recommended**, exact minor/digest pinned at Phase 1 bootstrap. Full table: ADR-0001/0003. These are ceilings from metadata, not a lockfile — Phase 1 re-verifies on bootstrap day.
@@ -153,7 +187,7 @@ DOREHAMI_PG_BIN_DIR=… pnpm test:integration   # 13 tests on a throwaway Postgr
 pnpm image:build && pnpm image:verify        # 15 checks; add --compare for reproducibility
 pnpm compose:check                           # 28 checks with COMPOSE_SCHEMA set
 DOREHAMI_PG_BIN_DIR=… pnpm deploy:drill      # 16 checks: deploy, migrate, rollback by digest
-pnpm tokens:check && pnpm ui:check           # 12 + 44 checks for the design system and shells
+pnpm tokens:check && pnpm ui:check           # 16 + 70 checks for the design system, shells and shipped CSS
 ```
 
 ## Phase 0/0.1/0.2 acceptance checklist

@@ -40,7 +40,7 @@ function onCancel(event: Event) {
   <dialog
     ref="dialog"
     :aria-labelledby="titleId"
-    class="w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-subtle-line bg-raised p-0 text-ink shadow-3 backdrop:bg-[var(--overlay)]"
+    class="w-[calc(100vw-2rem)] max-w-[32rem] rounded-xl border border-subtle-line bg-raised p-0 text-ink shadow-3 backdrop:bg-[var(--overlay)]"
     @cancel="onCancel"
     @close="close"
   >

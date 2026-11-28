@@ -28,7 +28,7 @@ function cycle() {
 <template>
   <button
     type="button"
-    class="grid size-10 place-items-center rounded-sm text-ink hover:bg-sunken"
+    class="grid size-10 place-items-center rounded-pill text-muted transition-colors hover:bg-sunken hover:text-ink"
     :aria-label="t('common.switchTheme', { theme: label })"
     :title="label"
     @click="cycle"

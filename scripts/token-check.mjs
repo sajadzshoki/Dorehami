@@ -57,7 +57,9 @@ const required = [
   'accent-hover',
   'accent-contrast',
   'accent-soft',
-  'brand-deep',
+  'brand',
+  'brand-strong',
+  'brand-strong-hover',
   'brand-tint',
   'border-subtle',
   'border-strong',
@@ -132,7 +134,9 @@ const PAIRS = [
   ['warning', 'warning-soft', 4.5, 'warning alert text'],
   ['danger', 'danger-soft', 4.5, 'error alert text'],
   ['info', 'info-soft', 4.5, 'info alert text'],
-  ['brand-deep', 'surface-canvas', 4.5, 'wordmark and brand headings'],
+  ['brand-strong', 'surface-canvas', 4.5, 'brand headings and links on the page'],
+  ['brand-strong', 'surface-raised', 4.5, 'brand headings on cards'],
+  ['brand-strong', 'brand-soft', 4.5, 'brand text on the tinted brand surface'],
   ['border-strong', 'surface-raised', 3, 'input borders (non-text)'],
   ['focus-ring', 'surface-canvas', 3, 'focus indicator'],
   ['danger', 'surface-canvas', 4.5, 'danger button label'],
@@ -158,6 +162,101 @@ for (const themeName of ['light', 'dark']) {
     failures.join('; ') || `${PAIRS.length} pairs`,
   )
 }
+
+// ------------------------------------------------- theme/utility integrity
+// `@theme` keys and `tokens.css` values are written separately (a theme key must
+// never reference a token with the same name, or it resolves to nothing). That
+// duplication is exactly where a palette edit goes wrong, so assert the numbers
+// agree: every type step, radius, and shadow geometry in the utility layer must
+// equal its token.
+const mainCss = readFileSync(`${ROOT}/app/assets/css/main.css`, 'utf8')
+const themeBlock = mainCss
+  .slice(mainCss.indexOf('@theme inline {'), mainCss.indexOf('@layer base {'))
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+const theme = parseBlock(themeBlock)
+
+const mismatchedScale = []
+for (const token of [
+  'text-2xs',
+  'text-xs',
+  'text-sm',
+  'text-base',
+  'text-lg',
+  'text-xl',
+  'text-2xl',
+  'text-3xl',
+  'text-4xl',
+  'text-5xl',
+]) {
+  const utility = theme[token]
+  const source = resolve(token, light)
+  if (!utility || !source || utility.replace(/\s+/g, '') !== source.replace(/\s+/g, '')) {
+    mismatchedScale.push(`${token}: theme=${utility} token=${source}`)
+  }
+}
+for (const token of ['radius-xs', 'radius-sm', 'radius-md', 'radius-lg', 'radius-xl', 'radius-2xl', 'radius-pill']) {
+  const utility = theme[token]
+  const source = resolve(token, light)
+  if (!utility || !source || utility.replace(/\s+/g, '') !== source.replace(/\s+/g, '')) {
+    mismatchedScale.push(`${token}: theme=${utility} token=${source}`)
+  }
+}
+record(
+  'the utility layer mirrors the token scale (type + radius)',
+  mismatchedScale.length === 0,
+  mismatchedScale.join(', ') || `${Object.keys(theme).length} theme keys`,
+)
+
+// A theme key that points at a variable of the same name produces an undefined
+// value at runtime — the failure mode this check exists for.
+const selfReferential = Object.entries(theme)
+  .filter(([key, value]) => value === `var(--${key})`)
+  .map(([key]) => key)
+record(
+  'no @theme key references itself',
+  selfReferential.length === 0,
+  selfReferential.join(', ') || 'all keys resolve to distinct tokens',
+)
+
+// Every semantic colour the components use must exist as a utility, otherwise
+// the class silently does nothing.
+const REQUIRED_UTILITIES = [
+  'color-ink',
+  'color-muted',
+  'color-subtle',
+  'color-canvas',
+  'color-raised',
+  'color-sunken',
+  'color-surface-warm',
+  'color-subtle-line',
+  'color-strong',
+  'color-brand',
+  'color-brand-strong',
+  'color-brand-soft',
+  'color-brand-on',
+  'color-brand-300',
+  'color-accent',
+  'color-accent-hover',
+  'color-on-accent',
+  'color-success',
+  'color-warning',
+  'color-danger',
+  'color-info',
+  'color-cat-music',
+  'color-cat-outdoors',
+  'color-cat-learning',
+  'color-cat-food',
+  'color-cat-tech',
+  'color-cat-culture',
+  'color-cat-sport',
+  'color-cat-craft',
+]
+const missingUtilities = REQUIRED_UTILITIES.filter((key) => !(key in theme))
+record(
+  'every semantic colour used by components is mapped in @theme',
+  missingUtilities.length === 0,
+  missingUtilities.join(', ') || `${REQUIRED_UTILITIES.length} colour utilities`,
+)
 
 // ------------------------------------------------------------ locale parity
 const flatten = (object, prefix = '') =>
@@ -208,14 +307,20 @@ record('brand identity lives in configuration, not components', !hardcoded, 'app
 // The identity colours in brand.ts must match the CSS tokens they mirror.
 const accentToken = resolve('accent', light)
 const canvasToken = resolve('surface-canvas', light)
+const identityToken = resolve('brand', light)
 record(
-  'brand accent matches --accent in the light theme',
-  /accent:\s*'#a8451f'/.test(brand) && accentToken?.toLowerCase() === brand.match(/accent:\s*'(#[0-9a-fA-F]{6})'/)?.[1],
-  `token ${accentToken}`,
+  'brand identity colour is exactly #ff3030',
+  identityToken?.toLowerCase() === '#ff3030' && /accent:\s*'#ff3030'/.test(brand),
+  `token ${identityToken}`,
+)
+record(
+  'the interactive fill uses the AA-safe brand step, not the identity tone',
+  accentToken?.toLowerCase() !== '#ff3030' && contrast(accentToken, resolve('accent-contrast', light)) >= 4.5,
+  `fill ${accentToken}`,
 )
 record(
   'brand theme colours mirror the theme surfaces',
-  brand.includes("themeColorLight: '#f7f4ed'") && brand.includes("themeColorDark: '#141917'"),
+  brand.includes("themeColorLight: '#f7f7f9'") && brand.includes("themeColorDark: '#101319'"),
   `canvas ${canvasToken}`,
 )
 record('brand config exposes both locales', /nameEn:/.test(brand) && /nameFa:/.test(brand), 'nameEn + nameFa')
