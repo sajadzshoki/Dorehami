@@ -339,8 +339,8 @@ a community manager has no write path to the event.
 | `GET /api/v1/notifications` | required | `limit?` (1–100, default 50) | `200 { data: { items, unreadCount } }`; newest first; `cache-control: private, no-store` |
 | `GET /api/v1/notifications/unread-count` | required | — | `200 { data: { unreadCount } }` |
 | `POST /api/v1/notifications/read` | required | `{ ids?: uuid[] }` (max 100; all when omitted) | `200 { data: { updated: n } }`; idempotent and account-scoped |
-| `GET /api/v1/me/notification-preferences` | required | — | `200 { data: { preferences: [{ type, push }] } }`; all 15 known types, defaults applied |
-| `PUT /api/v1/me/notification-preferences` | required | `{ preferences: [{ type, push }] }` (1–15, unique types) | `200 { data: { preferences } }`; strict schema, unknown type → `400 VALIDATION_FAILED` |
+| `GET /api/v1/me/notification-preferences` | required | — | `200 { data: { preferences: [{ type, push }] } }`; all 18 known types, defaults applied |
+| `PUT /api/v1/me/notification-preferences` | required | `{ preferences: [{ type, push }] }` (1–18, unique types) | `200 { data: { preferences } }`; strict schema, unknown type → `400 VALIDATION_FAILED` |
 | `GET /api/v1/push/config` | none | — | `200 { data: { enabled, publicKey } }`; `publicKey` is `null` when VAPID is absent; publicly cacheable 5 min |
 | `GET /api/v1/push/subscriptions` | required | — | `200 { data: { items: [{ endpoint, status, createdAt, lastSuccessAt }] } }`; **never returns `p256dh`/`auth`**; no-store |
 | `POST /api/v1/push/subscriptions` | required | `{ endpoint: https URL, keys: { p256dh, auth } }` | `201` created / `200` refreshed; same endpoint for another account → `409 INVALID_STATE_TRANSITION { reason: endpoint_taken }`; push disabled → `503 SERVICE_UNAVAILABLE { reason: push_not_configured }`; rate limit 30/h |
@@ -376,3 +376,97 @@ URL**. Each `VEVENT` carries `BEGIN:VALARM / TRIGGER:-PT60M / ACTION:DISPLAY` pl
 `X-DOREHAMI-REMINDER:PT60M`; calendar clients own the reminder. Dorehami sends no
 separate reminder push. Authenticated/signed-token per-user feeds were **not**
 implemented; the public event feed is the D-14 decision.
+
+
+## 12. Phase 7 as-built — organizer workspace and administration
+
+Every route below calls `requireAdmin`/`requireOrganizer` **before** reading its
+body or target row, is account- or resource-scoped, and writes exactly one audit
+row per successful mutation. An anonymous caller gets `401 UNAUTHENTICATED`; a
+signed-in non-admin gets `403 FORBIDDEN`. The Phase 5 report/content routes
+(§10.4) keep the same rule and are reused by the admin UI.
+
+### 12.1 Organizer workspace
+
+| Method & path | Auth | Request | Success |
+|---|---|---|---|
+| `GET /api/v1/me/organizer` | required | — | `200 { data: { profile: OrganizerProfile|null, counts: { events, communities, upcomingRegistrations } } }`; `private, no-store` |
+| `PATCH /api/v1/me/organizer` | organizer | `{ displayName?, bio? }` strict | `200 { data: { profile } }`; owner only; audited `organizer.profile_updated` with changed field names only |
+| `POST /api/v1/me/organizer/verification` | organizer | `{}` | `200 { data: { profile } }`; idempotent when already `pending`/`verified`; audited `organizer.verification_requested` |
+| `GET /api/v1/me/organizer/communities` | organizer | — | `200 { data: { items: ManagedCommunityView[] } }`; only active `manager` memberships |
+| `GET /api/v1/me/organizer/events/:id/registrations` | owner organizer | — | `200 { data: OrganizerRegistrationOverview }`; `403` for any other organizer; display names only when `user_profiles.attendee_list_visibility != 'hidden'`; never phones or user ids |
+
+`OrganizerProfile` now carries `verificationRequestedAt` and `suspended`.
+`verificationNote` is **admin-only** and is not returned on this route.
+`OrganizerRegistrationOverview` carries event status, aggregate/future statistics,
+and per-occurrence `capacity, registeredCount, cancelledCount, hiddenCount,
+namesVisible, attendees[{ displayName|null }]`. There is no bulk export and no
+registration mutation path for organizers; attendees manage their own rows.
+
+Publication on the existing organizer routes is now review-aware: a `new`
+organizer, a rejected/unverified profile, or `review.events_require_review=true`
+moves a submission to `pending_review` instead of `published`. Community
+publication honours `review.communities_require_review` in the same way.
+
+### 12.2 Admin workspace
+
+| Method & path | Request | Success |
+|---|---|---|
+| `GET /api/v1/admin/dashboard` | — | `200 { data: AdminDashboard }`; real counts (`users`, `organizers`, `events`, `communities`, `reports`, `registrations`) plus 10 recent audit rows; no trend/fake series |
+| `GET /api/v1/admin/users` | `q?, status?, role?, page?, pageSize?` | `200 { data: { items: AdminUserRow[], total, page, pageSize } }`; masked phone only |
+| `GET /api/v1/admin/users/:id` | — | `200 { data: { user } }`; `404` when absent |
+| `POST /api/v1/admin/users/:id/suspend` | `{ reason, confirm:true }` | `200 { data: { cancelledRegistrations, revokedSessions } }`; audited once |
+| `POST /api/v1/admin/users/:id/restore` | `{ confirm:true }` | `200 { data: { restored:true } }`; audited once |
+| `GET /api/v1/admin/organizers` | `status?, q?, page?, pageSize?` | `200` paged `AdminOrganizerRow[]`, including the admin-only review note |
+| `POST /api/v1/admin/organizers/:id/verification` | `{ decision: verify\|reject, note? }` | `200 { data: { profile } }`; only `pending`/`unverified` are decidable |
+| `POST /api/v1/admin/organizers/:id/trust` | `{ trustLevel: new\|established }` | `200 { data: { trustLevel } }`; audited `organizer.trust_changed` |
+| `POST /api/v1/admin/organizers/:id/suspend` | `{ reason, confirm:true }` | `200 { data: { suspended:true } }`; capability only, existing events stay published |
+| `POST /api/v1/admin/organizers/:id/restore` | `{ confirm:true }` | `200 { data: { restored:true } }` |
+| `GET /api/v1/admin/events` | `status?, q?, page?, pageSize?` | `200` paged `AdminEventRow[]` |
+| `POST /api/v1/admin/events/:id/unpublish` | `{ reason?, confirm:true }` | `200 { data: { event } }`; removes from discovery, keeps registrations, notifies organizer |
+| `POST /api/v1/admin/events/:id/cancel` | `{ reason?, confirm:true }` | `200 { data: { event, cancelledOccurrences, notifiedUsers } }`; cancels future sessions and notifies registrants |
+| `GET /api/v1/admin/communities` | `status?, page?, pageSize?` | `200` paged `AdminCommunityRow[]` |
+| `POST /api/v1/admin/communities/:id/status` | `{ action: suspend\|restore, reason?, confirm:true }` | `200 { data: { community } }` |
+| `GET /api/v1/admin/audit-logs` | `actorUserId?, action?, targetType?, from?, to?, page?, pageSize?` | `200` paged `AdminAuditRow[]`; no IP hash, tokens, OTP or free text |
+| `GET /api/v1/admin/settings` | — | `200 { data: { settings: AdminSettingRow[] } }`; registry defaults included |
+| `PATCH /api/v1/admin/settings` | `{ key, value: boolean }` strict | `200 { data: { setting } }`; unknown key/type `400`; audited by key and values |
+| `GET /api/v1/admin/taxonomy` | — | `200 { data: { categories, cities } }` with usage counts |
+| `POST /api/v1/admin/categories` | `{ slug, nameFa, nameEn, isActive?, sortOrder? }` | `201 { data: { category } }` |
+| `PATCH /api/v1/admin/categories/:id` | `{ nameFa?, nameEn?, isActive?, sortOrder? }` | `200 { data: { category } }` |
+| `POST /api/v1/admin/cities` | category fields + `province?` | `201 { data: { city } }` |
+| `PATCH /api/v1/admin/cities/:id` | `{ nameFa?, nameEn?, province?, isActive?, sortOrder? }` | `200 { data: { city } }` |
+
+Taxonomy rows are **deactivated, never deleted**, because events and communities
+reference them. Admin routes cannot edit event content, register on someone's
+behalf, read direct-message bodies, or bulk-export attendees.
+
+### 12.3 Audit actions added in Phase 7
+
+`organizer.profile_updated`, `organizer.verification_requested`,
+`organizer.verified`, `organizer.rejected`, `organizer.trust_changed`,
+`organizer.suspended`, `organizer.restored`, `admin.user_suspended`,
+`admin.user_restored`, `admin.event_unpublished`, `admin.event_cancelled`,
+`admin.community_suspended`, `admin.community_restored`,
+`admin.category_created`, `admin.category_updated`, `admin.city_created`,
+`admin.city_updated`, `admin.setting_updated`.
+
+`audit_logs.metadata` is restricted to booleans, enums, counts, ids and setting
+keys: examples are `{ hasExplanation }`, `{ status }`, `{ trustLevel }`,
+`{ fields: 'displayName,bio' }`, `{ key, previous, next }` and
+`{ cancelledRegistrations, revokedLogins }`. The audit writer rejects
+secret-shaped keys (`password`, `token`, `authorization`, `cookie`, `otp…`,
+`phone…`) and free-text keys (`reason`, `note`, `details`, `body`, `summary`) at
+runtime. Human explanations live on the affected row (`users.suspended_reason`,
+`organizer_profiles.verification_note`, report resolution note), not in audit
+metadata. IP hashes stay operational data and are never returned by the admin feed.
+
+### 12.4 Settings and notification types
+
+The only editable settings are `review.events_require_review` and
+`review.communities_require_review`, both booleans defaulting to `false`.
+`system_settings` never stores a secret; environment variables remain the only
+secret store.
+
+Phase 7 adds three notification types — `organizer.verification_decided`,
+`organizer.suspended` and `event.unpublished` — for **18** total. Preference
+routes return and accept all 18.

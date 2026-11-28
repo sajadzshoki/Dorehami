@@ -177,6 +177,17 @@ function when(item: RegistrationView): string {
             {{ t('organizer.title') }}
           </UiAppButton>
         </section>
+
+        <section
+          v-if="user?.isPlatformAdmin"
+          class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-subtle-line bg-raised p-5"
+        >
+          <div>
+            <h2 class="text-lg font-extrabold text-ink">{{ t('admin.dashboard.title') }}</h2>
+            <p class="mt-0.5 text-sm text-muted">{{ t('admin.dashboard.lead') }}</p>
+          </div>
+          <UiAppButton :to="localePath('/admin')" icon="settings">{{ t('admin.badge') }}</UiAppButton>
+        </section>
       </template>
     </template>
 

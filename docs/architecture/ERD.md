@@ -198,3 +198,20 @@ mark), with the same notification `tag` replacing the visible duplicate.
 
 `system_settings` remains intentionally absent: push is enabled by complete VAPID
 configuration, and there is no operator toggle that needs a database row yet.
+
+## 7. Phase 7 as-built — organizer review and administration
+
+Migration `0005_organizer_admin.sql` (Drizzle `db/schema.ts` mirrors it). It is
+additive: no Phase 4–6 table is renamed or dropped.
+
+| Table | As built |
+|---|---|
+| `organizer_profiles` (extended) | Adds `verification_requested_at?`, `verification_reviewed_at?`, `verification_reviewed_by? → users SET NULL`, `verification_note?`, `suspended_at?`, `suspended_reason?`, `updated_at`. Checks keep `verification_status` and `trust_level` within their enums; a partial index `(verification_status, verification_requested_at)` serves the review queue. All original columns and the `user_id` PK/FK are unchanged. |
+| `system_settings` (new) | `key text PK, value jsonb NOT NULL, updated_by uuid? → users SET NULL, created_at, updated_at`. The service registry is the allow-list; there is **no secret column**. Only `review.events_require_review` and `review.communities_require_review` are editable, both boolean, default `false`. Every update is audited by key/value. |
+
+`organizer_profiles` is still keyed by `user_id`, so `events.organizer_id` keeps
+its Phase 4 reference. The new suspension columns describe capability
+suspension, not account suspension; `users.status/suspended_at/suspended_reason`
+remain the account-level truth. Audit metadata needs no new table: the existing
+append-only `audit_logs` row carries only minimal metadata, enforced by the
+service-layer deny-list.

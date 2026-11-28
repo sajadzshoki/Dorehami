@@ -103,3 +103,37 @@ hardening pass starts from facts instead of assumptions.
   validation rather than silently falling back.
 - **Residual:** browser-level cache/service-worker behaviour after logout needs a
   Phase 8 device audit (no browser in this environment).
+
+## Phase 7 additions — organizer workspace and administration
+
+- **Server-side authorization first.** Every `/api/v1/admin/*` handler calls
+  `requireAdmin` before reading a body or target row. Every organizer route calls
+  `requireOrganizer` and then checks ownership/capability against the loaded
+  resource. The admin UI is not an authorization boundary: its pages call the API
+  and turn a failed SSR fetch into `404`.
+- **No global bypass.** Platform admin is a platform-scope capability (ADR-0006),
+  not a switch that silently grants community-manager or event-owner rights.
+  Admins may review/unpublish/cancel/suspend; they cannot edit event content,
+  register on behalf, read DM bodies, or bulk-export attendees.
+- **Suspension.** Account suspension revokes every session, refuses login, cancels
+  future confirmed registrations in the same transaction, decrements occurrence
+  counts and sends a count-only notice to organizers. Organizer capability
+  suspension is separate and never auto-cancels events. Self-suspension and
+  suspending another platform admin are refused (`400`/`409`).
+- **Sensitive actions.** Suspension, restoration, verification decisions, trust
+  changes, event unpublish/cancel, community suspension, taxonomies and settings
+  require an explicit confirmation where destructive. Each successful mutation
+  writes exactly one audit row.
+- **Audit minimisation.** `audit_logs.metadata` accepts only ids, enums, counts,
+  booleans and setting keys. The writer rejects secret-shaped keys
+  (`password`, `token`, `authorization`, `cookie`, OTP/phone-shaped keys) and
+  free-text keys (`reason`, `note`, `details`, `body`, `summary`) at runtime.
+  Human explanations stay on the affected row; IP hashes are not returned by
+  `/admin/audit-logs`.
+- **Settings.** `system_settings` contains only the two documented boolean review
+  switches. Secrets remain environment variables; the registry rejects unknown
+  keys and wrong types, and every change is audited by key and values.
+- **Privacy in the registration overview.** Owners see display names only when
+  each attendee permits it; `hidden` attendees become a count. No phone, user id,
+  DM body or export exists on the route.
+- **Taxonomy.** Categories and cities are deactivated, never deleted.

@@ -49,7 +49,9 @@
     },
     "organizer": {
       "title": "Organizer — Dorehami",
-      "description": "Create events, publish them, and manage capacity."
+      "description": "Create events, publish them, and manage capacity.",
+      "profile": "Organizer profile — Dorehami",
+      "communities": "Managed communities — Dorehami"
     },
     "registrations": {
       "title": "My gatherings — Dorehami",
@@ -58,6 +60,17 @@
     "notifications": {
       "title": "Notifications",
       "description": "Registration, event and community notifications on Dorehami."
+    },
+    "admin": {
+      "dashboard": "Administration — Dorehami",
+      "users": "Users — Dorehami",
+      "user": "User — Dorehami",
+      "organizers": "Organizers — Dorehami",
+      "events": "Event moderation — Dorehami",
+      "communities": "Community review — Dorehami",
+      "reports": "Reports — Dorehami",
+      "audit": "Audit log — Dorehami",
+      "settings": "Settings — Dorehami"
     }
   },
   "nav": {
@@ -107,7 +120,8 @@
     "delete": "Delete",
     "edit": "Edit",
     "back": "Back",
-    "empty": "Nothing here yet."
+    "empty": "Nothing here yet.",
+    "filter": "Filter"
   },
   "a11y": {
     "mainContent": "Main content",
@@ -268,7 +282,12 @@
       "rateLimited": "Too many requests; try again shortly.",
       "generic": "Something went wrong; please retry."
     },
-    "calendarReminderNote": "Your calendar sets a reminder one hour before the start; Dorehami does not send a separate reminder."
+    "calendarReminderNote": "Your calendar sets a reminder one hour before the start; Dorehami does not send a separate reminder.",
+    "format": {
+      "in_person": "In person",
+      "online": "Online",
+      "hybrid": "Hybrid"
+    }
   },
   "calendar": {
     "title": "Month calendar",
@@ -744,7 +763,68 @@
     "edited": "Edited",
     "occurrencesHint": "Each session is independent; cancelling one does not cancel the series.",
     "materialHint": "Changing format, city, venue or the online link notifies confirmed registrants.",
-    "nameRequired": "Enter at least two characters."
+    "nameRequired": "Enter at least two characters.",
+    "counts": {
+      "events": "Events",
+      "upcoming": "Upcoming",
+      "registrations": "Upcoming registrations",
+      "communities": "Managed communities"
+    },
+    "verification": {
+      "unverified": "Not verified",
+      "pending": "Verification pending",
+      "verified": "Verified",
+      "rejected": "Verification rejected"
+    },
+    "profile": {
+      "title": "Organizer profile",
+      "lead": "This is what visitors see on your events. Verification is decided by the platform, not by this page.",
+      "verification": "Verification",
+      "requestedAt": "Requested on {date}",
+      "requestVerification": "Request verification",
+      "verificationRequested": "Your verification request was sent.",
+      "publicDetails": "Public details",
+      "bio": "About you",
+      "bioHint": "Up to 500 characters. Avoid phone numbers and private contact details.",
+      "save": "Save profile",
+      "saved": "Profile saved.",
+      "statusHelp": {
+        "unverified": "You can publish as a new organizer. Request verification to build trust with attendees.",
+        "pending": "An administrator is reviewing your request. You can keep publishing under the current rules.",
+        "verified": "The platform has verified this organizer profile.",
+        "rejected": "The request was not approved. You may update your profile and ask again."
+      }
+    },
+    "communities": {
+      "title": "Managed communities",
+      "lead": "Only communities where you have an active manager membership appear here.",
+      "create": "Create a community",
+      "empty": "You do not manage a community yet.",
+      "emptyBody": "Create one, or ask a founder to make you a manager.",
+      "manage": "Manage",
+      "stats": "{members} members · {posts} posts · {events} published events",
+      "status": {
+        "draft": "Draft",
+        "pending_review": "Awaiting review",
+        "published": "Published",
+        "rejected": "Rejected",
+        "suspended": "Suspended",
+        "archived": "Archived"
+      }
+    },
+    "registrations": {
+      "title": "Registration overview",
+      "privacy": "Names appear only for people who allow it. Phone numbers and account IDs are never shown.",
+      "fillRate": "{rate}% full",
+      "confirmed": "Confirmed",
+      "cancelledByUser": "Cancelled by attendee",
+      "cancelledByEvent": "Cancelled by event",
+      "upcoming": "Upcoming sessions",
+      "countOf": "{registered} of {capacity}",
+      "hidden": "{count} hidden by privacy",
+      "none": "No visible attendees yet.",
+      "unnamed": "Dorehami member"
+    }
   },
   "registrations": {
     "title": "My gatherings",
@@ -848,7 +928,8 @@
       },
       "event": {
         "material_change": "Event details changed",
-        "cancelled": "Event cancelled"
+        "cancelled": "Event cancelled",
+        "unpublished": "An event was unpublished"
       },
       "occurrence": {
         "cancelled": "A session was cancelled"
@@ -866,6 +947,10 @@
       },
       "message": {
         "received": "New private message"
+      },
+      "organizer": {
+        "verification_decided": "Your organizer verification was decided",
+        "suspended": "Your organizer capability was suspended"
       }
     }
   },
@@ -876,5 +961,289 @@
     "installAction": "Install on this device",
     "iosInstructions": "In Safari, tap Share and choose “Add to Home Screen”.",
     "installUnavailable": "Your browser is not offering an install button right now. You can still use “Add to Home Screen” from its menu."
+  },
+  "admin": {
+    "badge": "Administration",
+    "backToApp": "Back to Dorehami",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {total}",
+    "results": "{count} results",
+    "confirmUnderstood": "I understand this action is recorded in the audit log.",
+    "errors": {
+      "generic": "The action could not be completed. Please try again.",
+      "FORBIDDEN": "You do not have permission to do that.",
+      "UNAUTHENTICATED": "Please sign in again.",
+      "NOT_FOUND": "The record no longer exists.",
+      "VALIDATION_ERROR": "Check the highlighted values and try again.",
+      "INVALID_STATE_TRANSITION": "This record is no longer in a state where that action is allowed.",
+      "cannot_suspend_self": "You cannot suspend your own account.",
+      "cannot_suspend_platform_admin": "Platform administrators cannot be suspended.",
+      "slug_taken": "That slug is already in use."
+    },
+    "nav": {
+      "label": "Administration sections",
+      "dashboard": "Overview",
+      "users": "Users",
+      "organizers": "Organizers",
+      "events": "Events",
+      "communities": "Communities",
+      "reports": "Reports",
+      "audit": "Audit log",
+      "settings": "Settings & taxonomy"
+    },
+    "dashboard": {
+      "title": "Administration overview",
+      "lead": "Live counts from the database. Nothing here is simulated or trend-estimated.",
+      "auditCta": "Open the audit log",
+      "users": "Users",
+      "organizers": "Organizers",
+      "events": "Events",
+      "communities": "Communities",
+      "reports": "Reports",
+      "registrations": "Registrations",
+      "total": "Total",
+      "active": "Active",
+      "suspended": "Suspended",
+      "pendingVerification": "Awaiting verification",
+      "pendingReview": "Awaiting review",
+      "published": "Published",
+      "draft": "Draft",
+      "open": "Open",
+      "underReview": "Under review",
+      "confirmedUpcoming": "Confirmed, upcoming",
+      "recentAudit": "Recent administrative activity",
+      "allAudit": "View all"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "deactivated": "Deactivated",
+      "deletion_pending": "Deletion pending",
+      "deleted": "Deleted",
+      "draft": "Draft",
+      "pending_review": "Awaiting review",
+      "published": "Published",
+      "rejected": "Rejected",
+      "unpublished": "Unpublished",
+      "cancelled": "Cancelled",
+      "archived": "Archived"
+    },
+    "trust": {
+      "new": "New organizer",
+      "established": "Established"
+    },
+    "verification": {
+      "unverified": "Not verified",
+      "pending": "Verification pending",
+      "verified": "Verified",
+      "rejected": "Verification rejected"
+    },
+    "users": {
+      "title": "User management",
+      "lead": "Find an account, review its activity, and suspend or restore access. Suspension ends sessions and cancels future registrations.",
+      "searchLabel": "Name or phone",
+      "statusLabel": "Status",
+      "roleLabel": "Role",
+      "allStatuses": "All statuses",
+      "allRoles": "All roles",
+      "organizer": "Organizer",
+      "admin": "Platform administrator",
+      "empty": "No accounts match these filters.",
+      "columns": {
+        "user": "Account",
+        "status": "Status",
+        "organizer": "Organizer profile",
+        "activity": "Activity",
+        "joined": "Joined",
+        "actions": "Actions"
+      },
+      "unnamed": "Unnamed member",
+      "suspend": "Suspend",
+      "restore": "Restore",
+      "reasonLabel": "Reason (visible to administrators)",
+      "suspendTitle": "Suspend this account?",
+      "restoreTitle": "Restore this account?",
+      "suspendEffects": "What suspension does",
+      "suspendEffectsBody": "The account can no longer sign in, active sessions end, and confirmed future registrations are cancelled. The user is not deleted and the phone number is not reused.",
+      "restoreEffects": "What restoration does",
+      "restoreEffectsBody": "Sign-in works again. Cancelled registrations are not recreated; the person can register again subject to capacity.",
+      "suspendedToast": "Account suspended.",
+      "restoredToast": "Account restored.",
+      "activityValue": "{events} events · {registrations} registrations",
+      "back": "All users",
+      "lastLogin": "Last sign-in",
+      "suspensionRecord": "Suspension on record",
+      "organizerRecord": "Organizer profile",
+      "openOrganizerQueue": "Open organizer review"
+    },
+    "organizers": {
+      "title": "Organizer review",
+      "lead": "Verify identities, control automatic publication trust, and suspend the organizer capability without touching the account.",
+      "filter": "Verification status",
+      "all": "All organizers",
+      "empty": "No organizers match this filter.",
+      "slug": "Slug",
+      "trust": "Publication trust",
+      "verification": "Verification",
+      "meta": "{events} events · joined {date}",
+      "noteValue": "Review note: {note}",
+      "verify": "Verify",
+      "reject": "Reject",
+      "promote": "Grant established trust",
+      "demote": "Return to new",
+      "suspend": "Suspend capability",
+      "restore": "Restore capability",
+      "verifyTitle": "Verify this organizer?",
+      "rejectTitle": "Reject verification?",
+      "suspendTitle": "Suspend organizer capability?",
+      "restoreTitle": "Restore organizer capability?",
+      "saved": "Organizer record updated.",
+      "trustConfirm": "Change publication trust to “{level}”?",
+      "noteLabel": "Review note (optional)",
+      "noteHint": "Administrators can read this. It is never published.",
+      "suspendEffects": "What capability suspension does",
+      "suspendEffectsBody": "The organizer cannot create, edit or publish events, and cannot manage communities. Existing published events stay live. The user account itself is not suspended.",
+      "restoreEffects": "What restoration does",
+      "restoreEffectsBody": "The organizer can use the workspace again. Events and registrations were not deleted during the suspension."
+    },
+    "events": {
+      "title": "Event moderation",
+      "lead": "Review submissions, remove an event from discovery, or cancel it. Administrators cannot edit event content.",
+      "filter": "Publication status",
+      "all": "All events",
+      "empty": "No events match this filter.",
+      "columns": {
+        "event": "Event",
+        "organizer": "Organizer",
+        "status": "Status",
+        "registrations": "Registrations",
+        "updated": "Updated"
+      },
+      "online": "Online",
+      "registrationsValue": "{count} confirmed · {occurrences} sessions",
+      "approve": "Approve",
+      "reject": "Reject",
+      "unpublish": "Unpublish",
+      "cancel": "Cancel event",
+      "approveTitle": "Approve this event?",
+      "rejectTitle": "Reject this event?",
+      "unpublishTitle": "Unpublish this event?",
+      "cancelTitle": "Cancel this event?",
+      "saved": "Event record updated.",
+      "approveEffects": "What approval does",
+      "approveEffectsBody": "The event becomes visible in discovery and can accept registrations according to its capacity.",
+      "cancelEffects": "What cancellation does",
+      "cancelEffectsBody": "The event and its future sessions are cancelled. Confirmed registrants and the organizer are notified. This cannot be undone from this page.",
+      "unpublishEffects": "What unpublishing does",
+      "unpublishEffectsBody": "The event leaves discovery and public pages. Existing registrations are kept; the organizer may address the issue and resubmit.",
+      "reasonLabel": "Reason (recorded as an audit reference, not a public message)"
+    },
+    "communities": {
+      "title": "Community review",
+      "lead": "Approve publications or suspend a community. Suspension hides it without deleting posts or memberships.",
+      "filter": "Publication status",
+      "all": "All communities",
+      "empty": "No communities match this filter.",
+      "columns": {
+        "community": "Community",
+        "founder": "Founder",
+        "size": "Size"
+      },
+      "sizeValue": "{members} members · {posts} posts",
+      "approve": "Approve",
+      "reject": "Reject",
+      "suspend": "Suspend",
+      "restore": "Restore",
+      "approveTitle": "Approve this community?",
+      "rejectTitle": "Reject this community?",
+      "suspendTitle": "Suspend this community?",
+      "restoreTitle": "Restore this community?",
+      "saved": "Community record updated.",
+      "approveEffects": "What approval does",
+      "approveEffectsBody": "The community becomes publicly discoverable and members can use it under its join policy.",
+      "suspendEffects": "What suspension does",
+      "suspendEffectsBody": "The community disappears from discovery and public pages. Existing posts and memberships are preserved until a restoration or a separate deletion decision.",
+      "reasonLabel": "Reason (visible to administrators)"
+    },
+    "reports": {
+      "title": "Reports and moderation",
+      "lead": "Every report shows a safe preview of its target. Private message bodies are never displayed.",
+      "filter": "Report status",
+      "all": "All reports",
+      "open": "Open",
+      "underReview": "Under review",
+      "resolvedAction": "Resolved — action taken",
+      "resolvedNoAction": "Resolved — no action",
+      "empty": "No reports match this filter.",
+      "reporter": "Reported by {name}",
+      "openTarget": "Open the reported content",
+      "hideContent": "Hide content",
+      "restoreContent": "Restore content",
+      "resolve": "Resolve report",
+      "resolveTitle": "Resolve this report",
+      "decision": "Decision",
+      "noteLabel": "Internal note (optional)",
+      "noteHint": "Stored on the report for other moderators; never sent to the reporter.",
+      "saved": "Report resolved.",
+      "moderated": "Content moderation recorded.",
+      "moderationReason": "Action taken from the report queue",
+      "target": {
+        "community": "Community",
+        "post": "Post",
+        "comment": "Comment",
+        "event": "Event",
+        "user": "User",
+        "message": "Private message"
+      },
+      "reason": {
+        "spam": "Spam",
+        "harassment": "Harassment",
+        "hate": "Hate",
+        "violence": "Violence",
+        "sexual": "Sexual content",
+        "misinformation": "Misinformation",
+        "other": "Other"
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "lead": "Append-only administrative history. Records never contain passwords, OTP codes, session tokens, IP hashes or free-text reasons.",
+      "actionLabel": "Exact action",
+      "targetLabel": "Target type",
+      "allTargets": "All targets",
+      "empty": "No audit records match these filters.",
+      "when": "When",
+      "actor": "Actor",
+      "action": "Action",
+      "target": "Target",
+      "metadata": "Metadata",
+      "systemActor": "System"
+    },
+    "settings": {
+      "title": "Settings and taxonomy",
+      "lead": "Only documented, non-secret settings appear here. Secrets remain environment variables and are never editable in the browser.",
+      "review": "Review policy",
+      "reviewLead": "These two switches control whether submissions wait for an administrator before publication.",
+      "saved": "Setting updated.",
+      "categories": "Categories",
+      "cities": "Cities",
+      "taxonomy": "Taxonomy",
+      "slug": "Slug",
+      "nameFa": "Persian name",
+      "nameEn": "English name",
+      "province": "Province (optional)",
+      "create": "Create",
+      "created": "Entry created.",
+      "usage": "Used by",
+      "state": "State",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "updatedBy": "Updated by {name}",
+      "keys": {
+        "review_events_require_review": "Every event waits for review",
+        "review_communities_require_review": "Every community waits for review"
+      }
+    }
   }
 }

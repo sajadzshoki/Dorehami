@@ -23,3 +23,18 @@ Option 1. **Granting:** organizer capability = self-service activation (creates 
 
 ## Consequences
 Authorization helpers per module (`canManageCommunity(user, community)` etc.) become mandatory, unit-tested building blocks; BOLA tests (T-04/T-05) verify them per endpoint. Trade-off: more checks to write than a role middleware — accepted, since the frontend never authorizes.
+
+## Phase 7 implementation note
+
+The layered model is now exercised by the organizer and admin workspaces.
+`is_platform_admin` remains a platform-scope flag read from the database on every
+request; there is no role claim in a session. Organizer rights require both the
+capability row and ownership of the specific event/community. `requireAdmin` runs
+before any admin body parse or target lookup, and each admin route is covered by an
+anonymous `401` / non-admin `403` assertion in `organizer-admin.test.ts`. Admin
+actions that touch a resource (unpublish, cancel, community suspend) are still
+scoped to moderation semantics: they do not copy event-owner or community-manager
+rights. Verification and trust are separate dimensions, so an admin can verify an
+identity without granting automatic publication, and vice versa. The decision to
+grant platform admin remains an out-of-band, audited operation; no API route
+accepts an admin flag.

@@ -410,7 +410,7 @@ export async function moderateContent(
     action: `community.${target.type}_${action}`,
     targetType: target.type === 'post' ? 'community_post' : 'comment',
     targetId: target.id,
-    metadata: { reason },
+    metadata: { hasExplanation: Boolean(reason) },
   })
 }
 

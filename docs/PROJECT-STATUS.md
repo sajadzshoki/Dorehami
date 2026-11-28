@@ -1,12 +1,16 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 6 (notifications, Web Push and PWA) — implemented and verified against a
-real PostgreSQL; see §0.4.** The repository now has a notification centre with
-read/unread state and per-type push preferences, a transactional push outbox with
-bounded retries and provider-confirmed delivery, an installable manifest and
-privacy-conservative service worker, a bilingual offline fallback, and a one-hour
-calendar reminder in ICS exports.
+**Phase 7 (organizer workspace and administration) — implemented and verified
+against a real PostgreSQL; see §0.5.** The repository now has an organizer profile
+with verification requests, a publication-review queue, a privacy-filtered
+registration overview, membership-scoped community management, and an admin
+workspace for users, organizers, events, communities, reports, taxonomy, settings
+and the audit feed. Account suspension and organizer-capability suspension are
+separate, audited flows.
+
+Phase 6 remains in place (notification centre, per-type push preferences, push
+outbox, installable PWA, offline fallback and ICS reminder).
 
 Phases 3 and 4 remain in place (§0.1, §0.2). Phase 1's foundation and exit gate
 remain as recorded in §6: 10 of 13 AC-P1 criteria verified, and AC-P1 7/10/11
@@ -21,8 +25,10 @@ there is no image-derivative or orphan sweep job, and admin moderation has **no
 queue UI**. Phase 6 adds its own honest limits: no headless browser, so a real
 install prompt, service-worker lifecycle and background push were not executed; no
 live push service was called (the provider port double drives retry tests); and
-ICS import into two calendar apps remains manual. Payments, a scheduled
-occurrence top-up job and an admin panel remain later phases. `scripts/seed-dev.mjs`
+ICS import into two calendar apps remains manual. Phase 7 still has no scheduled
+occurrence top-up job, no bulk attendee export, no admin event-content editing and
+no second-approver workflow. Payments, paid tickets, refunds and settlements
+remain explicitly out of scope. `scripts/seed-dev.mjs`
 seeds two events and one community into a **non-production** database only.
 
 ## 0. UI Redesign phase — Persian-first discovery interface (implemented)
@@ -413,3 +419,52 @@ reminders), no e-mail/digest notifications, no per-device labels or admin push t
 and no authenticated per-user ICS feed (D-14 chose the public event feed). Push
 delivery is at-least-once; a crash between provider acceptance and the database mark
 can duplicate a notification, which the same `tag` replaces visibly.
+
+
+## 0.5 Phase 7 — organizer workspace and administration (implemented)
+
+Phase 7 adds the two operator surfaces without changing auth, locale routing, the
+event/registration core or the Phase 6 push outbox.
+
+**Data model.** Migration `0005_organizer_admin.sql` extends
+`organizer_profiles` with verification request/review columns and capability
+suspension fields, and adds `system_settings` for the two documented boolean
+review switches. There is no secret column and no payment/refund table.
+
+**Organizer workspace.** `/organizer` now shows live counts and links to
+`/organizer/profile` and `/organizer/communities`; the event page adds a
+privacy-filtered registration overview. Owners can edit display name/bio, request
+verification, and manage only communities where they hold an active manager
+membership. Publication is review-aware: new-trust or review-flagged submissions
+wait in `pending_review`; established organizers publish directly under the default
+policy. Organizers still cannot mutate registrations or see phones/user ids.
+
+**Admin workspace.** `/admin` is a Persian-first, RTL-aware shell over real data:
+overview counts, user search and suspension/restoration, organizer verification,
+trust and capability suspension, event review/unpublish/cancel, community
+review/suspend/restore, report queue with safe target previews, the append-only
+audit feed, and taxonomy/settings. Every route calls `requireAdmin` server-side;
+the UI turns a failed fetch into `404`. Admin actions are audited exactly once.
+
+**Suspension semantics.** Account suspension revokes sessions, cancels future
+confirmed registrations, decrements occurrence counters and sends a count-only
+notice to organizers; restoration does not recreate cancelled registrations.
+Organizer-capability suspension blocks workspace writes but leaves published events
+live. Self-suspension and suspension of another platform admin are refused.
+
+**Audit safety.** The audit writer rejects secret-shaped and free-text metadata at
+runtime. Human explanations live on the affected row, never in the audit feed;
+IP hashes are not returned. New actions are listed in API-CONTRACTS §12.3.
+
+**Tests and verification.** See AC-P7 for criterion-by-criterion evidence.
+`organizer-admin.test.ts` adds **14 integration tests** covering authorization,
+verification, review, suspension/restoration, registration privacy, reports,
+community suspension, settings, taxonomy and audit redaction. A unit suite covers
+the audit deny-list and the settings registry. **126 unit tests / 18 files** and
+**98 integration tests / 11 files** pass; `pnpm ui:check` **130/130** covers the new organizer pages and proves all eight admin routes answer `404` anonymously.
+No payments, refunds or settlements exist.
+
+**Deliberate limits.** No bulk attendee export, no admin editing of event content,
+no DM read path, no second-approver workflow, no automated occurrence top-up, and
+no browser-level modal click-through in this environment. These are recorded, not
+waived.

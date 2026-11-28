@@ -85,3 +85,14 @@ migration: that re-runs already-applied statements against live data.
    PR description.
 4. No product-domain tables may be added without the corresponding phase change.
 5. `pnpm db:check` and `pnpm test:integration` must pass; CI runs both.
+
+## Phase 7 migration (0005)
+
+`0005_organizer_admin.sql` is additive: it adds organizer verification/suspension
+columns and the `system_settings` table. It was generated with
+`npx drizzle-kit generate --name organizer_admin`, checked with
+`npx drizzle-kit check`, and applied by `scripts/db-migrate.mjs` in the integration
+suite (including the empty-database and retry drills). Rollback is not a DDL-down
+path per the project policy: restore from the pre-migration backup and roll the
+application back. `system_settings` holds no secrets, so a restore does not involve
+credential rotation.

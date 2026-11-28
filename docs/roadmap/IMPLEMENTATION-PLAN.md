@@ -74,7 +74,12 @@ D-01 approved as Option C (ADR-0018), Phase 0.1 audit approved as documentation 
 - **Docs:** ADR-0014 validation, ENVIRONMENT (VAPID entries) final.
 - **As built:** migration `0004_notifications_pwa.sql`; `push_deliveries` transactional outbox with confirmed-only `sent`, 60 s/300 s retries and 404/410 revocation; `/notifications` centre and preferences; dynamic manifest, generated icons, allowlist-only service worker and bilingual offline page; ICS `VALARM`. D-14 closed as a public published-event feed; Dorehami sends no reminder push. Evidence: AC-P6 (116 unit / 84 integration / 106 UI checks). Real browser install/push and two-calendar-app import remain a Phase 8 device check.
 
-## Phase 7 — Organizer workspace & administration panel
+## Phase 7 — Organizer workspace & administration panel (implemented)
+
+> **As built (2026-10-14):** see PROJECT-STATUS §0.5, API-CONTRACTS §12 and
+> ACCEPTANCE-CRITERIA AC-P7. The panel covers users, organizers, events,
+> communities, reports, taxonomy, settings and the audit viewer; `system_settings`
+> holds only the two documented review booleans.
 - **Prereqs:** Phases 4–6 (all moderated entities exist).
 - **Scope:** organizer workspace (my events/communities/registrations, occurrence management), admin panel (users, events, communities, categories, cities, reports queue, publication review queue, organizer verification, audit-log viewer), `system_settings` if retained.
 - **Tests:** admin authorization matrix (T-05/T-18), audit-entry-per-action tests, review-queue e2e (J6).

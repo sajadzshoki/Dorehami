@@ -92,3 +92,30 @@ runtime behaviour and the browser's own HTTP cache after logout were not inspect
 A Phase 8 device pass must confirm (a) an installed app opened after logout shows the
 sign-in state, (b) no private navigation is served from `dorehami-v1-public`, and
 (c) Android Chrome install and iOS Add-to-Home-Screen behave as documented.
+
+## Phase 7 verification note (T-18, T-23, T-04)
+
+`organizer-admin.test.ts` is the guard for the new surface:
+
+- **T-04 — BOLA/IDOR.** A second organizer gets `403` on another owner's
+  registration overview and `/me/organizer/communities` is membership-filtered.
+  Admin reads are `401` anonymous, `403` for a signed-in non-admin.
+- **T-18 — unauthorized admin actions/config changes.** All nine new admin read
+  routes and the representative mutation (user suspension) are exercised as a
+  non-admin. The suspension attempt leaves zero audit rows. Self-suspension is
+  `400`; suspending another platform admin is `409`. Settings only accept the
+  two documented boolean keys; unknown keys/types are `400`.
+- **T-23 — suspension bypass.** An existing session is rejected (`401`) after
+  account suspension, future registrations become `cancelled_by_event`, and the
+  occurrence counter decrements. Organizer capability suspension blocks workspace
+  writes (`403 ORGANIZER_SUSPENDED`) while the already-published public event
+  remains available; restoration re-enables writes.
+- **Audit leakage.** Integration tests assert that suspension/verification/
+  moderation/taxonomy/settings actions produce exactly one row and that the
+  serialized admin feed contains no reason text, phone number, session value or
+  secret-shaped key. Unit tests exercise the deny-list directly.
+- **Residual.** The admin queues do not rate-limit reads beyond normal auth and
+  pagination, and destructive actions rely on the browser confirmation UI plus
+  server tests; there is no second-approver workflow. Both are Phase 8 policy
+  decisions, not hidden guarantees. No browser-level click-through was possible in
+  this environment.

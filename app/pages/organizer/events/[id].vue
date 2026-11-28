@@ -5,6 +5,7 @@
 // the occurrence `revision` for optimistic concurrency, and a reason for a
 // cancellation so registrants are told why. The page never edits a registration.
 import type { OrganizerEvent } from '~/types/events'
+import type { OrganizerRegistrationOverview } from '~/types/admin'
 import type { CommunitySummary } from '~/types/communities'
 import { isValidIanaZone, wallClockToIso } from '~/utils/timezone'
 
@@ -30,6 +31,23 @@ const { data, error, refresh } = await useAsyncData(
 
 const event = computed(() => data.value?.data ?? null)
 const occurrences = computed(() => event.value?.occurrences ?? [])
+
+const { data: registrationsData } = await useAsyncData(
+  `organizer-registrations:${eventId.value}`,
+  async () => {
+    if (!authenticated.value) return null
+    try {
+      const response = await requestFetch<{ data: OrganizerRegistrationOverview }>(
+        `/api/v1/me/organizer/events/${eventId.value}/registrations`,
+      )
+      return response.data
+    } catch {
+      return null
+    }
+  },
+  { watch: [eventId, authenticated] },
+)
+const overview = computed(() => registrationsData.value ?? null)
 const eventTimezone = computed(() => event.value?.timezone ?? 'Asia/Tehran')
 const eventCancelled = computed(() => event.value?.status === 'cancelled')
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Event not found', fatal: true })
@@ -370,6 +388,73 @@ const publicPath = computed(() => (event.value ? localePath(`/events/${event.val
         errorMessage
       }}</UiAppAlert>
       <UiAppAlert v-if="notice" class="mt-4" tone="success" :title="notice" />
+
+      <section v-if="overview" class="mt-8 rounded-xl bg-raised p-5 ring-1 ring-subtle-line/70">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-ink">{{ t('organizer.registrations.title') }}</h2>
+            <p class="mt-1 text-xs text-muted">{{ t('organizer.registrations.privacy') }}</p>
+          </div>
+          <span class="rounded-pill bg-sunken px-2.5 py-1 text-2xs font-bold text-muted">
+            {{ t('organizer.registrations.fillRate', { rate: overview.stats.fillRate }) }}
+          </span>
+        </div>
+        <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div>
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.registrations.confirmed') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">{{ overview.stats.confirmed }}</dd>
+          </div>
+          <div>
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.registrations.cancelledByUser') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">{{ overview.stats.cancelledByUser }}</dd>
+          </div>
+          <div>
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.registrations.cancelledByEvent') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">{{ overview.stats.cancelledByEvent }}</dd>
+          </div>
+          <div>
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.registrations.upcoming') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">{{ overview.stats.upcomingOccurrences }}</dd>
+          </div>
+        </dl>
+        <ul class="mt-5 flex flex-col gap-3">
+          <li
+            v-for="occurrence in overview.occurrences"
+            :key="occurrence.id"
+            class="rounded-lg border border-subtle-line p-3"
+          >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p class="text-sm font-bold text-ink">
+                {{ formatEventDate(occurrence.startsAt, locale as 'fa' | 'en', eventTimezone).day }}
+                {{ formatEventDate(occurrence.startsAt, locale as 'fa' | 'en', eventTimezone).month }}
+                ·
+                {{ formatEventDate(occurrence.startsAt, locale as 'fa' | 'en', eventTimezone).time }}
+              </p>
+              <span class="rounded-pill bg-sunken px-2 py-0.5 text-2xs font-bold text-muted">
+                {{
+                  t('organizer.registrations.countOf', {
+                    registered: occurrence.registeredCount,
+                    capacity: occurrence.capacity,
+                  })
+                }}
+              </span>
+              <span v-if="occurrence.hiddenCount" class="text-2xs text-subtle">
+                {{ t('organizer.registrations.hidden', { count: occurrence.hiddenCount }) }}
+              </span>
+            </div>
+            <div v-if="occurrence.attendees.length" class="mt-2 flex flex-wrap gap-1.5">
+              <span
+                v-for="(participant, index) in occurrence.attendees"
+                :key="`${occurrence.id}-${index}`"
+                class="rounded-pill bg-soft-brand px-2.5 py-1 text-2xs font-semibold text-brand-strong"
+              >
+                {{ participant.displayName || t('organizer.registrations.unnamed') }}
+              </span>
+            </div>
+            <p v-else class="mt-2 text-xs text-subtle">{{ t('organizer.registrations.none') }}</p>
+          </li>
+        </ul>
+      </section>
 
       <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
         <div class="flex flex-col gap-8">

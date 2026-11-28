@@ -38,7 +38,7 @@ describe('OTP authentication', () => {
   beforeEach(async () => {
     // Isolate tests: a fresh phone-space and rate windows per test file section.
     await harness.db.execute(
-      sql`truncate table otp_challenges, sessions, rate_limits, user_interests, user_profiles, audit_logs, users cascade`,
+      sql`truncate table system_settings, otp_challenges, sessions, rate_limits, user_interests, user_profiles, audit_logs, users cascade`,
     )
     harness.sms.reset()
   })

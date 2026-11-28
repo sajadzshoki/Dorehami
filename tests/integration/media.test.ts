@@ -57,6 +57,7 @@ describe('private media upload and access', () => {
 
   beforeEach(async () => {
     await harness.db.execute(sql`truncate table
+      system_settings,
       direct_messages, direct_conversations, content_reports, media_assets, reactions, comments,
       community_posts, community_memberships, community_categories, communities, user_blocks,
       event_registrations, event_occurrences, event_series, event_categories, events,

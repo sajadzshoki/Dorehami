@@ -240,8 +240,8 @@ claimed from a headless environment that does not exist.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| P6-1 | Every defined trigger creates an in-app notification | **Verified & passing** | The 15 types in DOMAIN-MODEL §8 are written by the existing event, registration, community, post and message flows; `events-registration.test.ts`, `events-organizer.test.ts`, `communities.test.ts` and `social-privacy.test.ts` assert the notifications they own. `notifications-push.test.ts` adds registration confirmation with `eventTitle`, unread count and read state. |
-| P6-2 | Preferences default on, persist per type, and reject unknown/duplicate types | **Verified & passing** | `GET /me/notification-preferences` returns all 15 with defaults; `PUT` persists one type and returns the full set; unknown type and duplicate type are `400`; anonymous is `401`. |
+| P6-1 | Every defined trigger creates an in-app notification | **Verified & passing** | The 18 types in DOMAIN-MODEL §8 are written by the existing event, registration, community, post and message flows; `events-registration.test.ts`, `events-organizer.test.ts`, `communities.test.ts` and `social-privacy.test.ts` assert the notifications they own. `notifications-push.test.ts` adds registration confirmation with `eventTitle`, unread count and read state. |
+| P6-2 | Preferences default on, persist per type, and reject unknown/duplicate types | **Verified & passing** | `GET /me/notification-preferences` returns all 18 with defaults; `PUT` persists one type and returns the full set; unknown type and duplicate type are `400`; anonymous is `401`. |
 | P6-3 | Disabling a type stops new pushes and skips an already-queued delivery | **Verified & passing** | Two integration tests: a muted type produces zero `push_deliveries`; a delivery queued before muting is exhausted at dispatch with `last_error=preference_disabled` and the provider is never called. In-app notification still exists in both cases. |
 | P6-4 | Read/unread state is durable, account-scoped and idempotent | **Verified & passing** | `POST /notifications/read` with one id → `updated: 1`, unread count `0`, `readAt` set; repeating → `0`; another account marking the same id → `0`. Mark-all is the empty body path. |
 | P6-5 | Push subscription lifecycle: register, refresh, list without keys, reject cross-account endpoint, unsubscribe | **Verified & passing** | `201` then `200` for the same endpoint; list returns endpoint/status and the serialized response contains neither `p256dh` nor `auth`; another account gets `409 endpoint_taken`; `DELETE` sets `revoked` and revokes pending rows. |
@@ -260,3 +260,33 @@ endpoint exist in this environment. The provider is the documented port double f
 failure/retry tests; install prompts, service-worker lifecycle, actual background
 push delivery and iOS Safari behavior require a Phase 8 device pass. The static
 checks prove what ships, not what a browser does with it.
+
+
+## Phase 7 organizer-workspace and administration acceptance (AC-P7)
+
+Status after Phase 7 (2026-10-14). Every management page is backed by the API and
+PostgreSQL; there are no placeholder actions or sample statistics. Payments, paid
+tickets, refunds and settlements remain **out of scope and absent**.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| P7-1 | Organizer can edit its own profile; another account cannot | **Verified & passing** | `organizer-admin.test.ts`: owner `PATCH /me/organizer` → `200` and changed name; a non-organizer → `403`. The public profile route never exposes the admin review note. |
+| P7-2 | Verification request is owner-scoped and admin-decided | **Verified & passing** | `POST /me/organizer/verification` moves `unverified → pending` once (idempotent repeat), writes exactly one `organizer.verification_requested` audit row, appears in the admin pending queue, and an admin `verify` decision writes one `organizer.verified` row without storing the review note in audit metadata. |
+| P7-3 | Event create/edit/publish/cancel and recurring management remain functional | **Verified & passing** | Phase 4 suite (11 tests) still green. Phase 7 adds review gating: a `new`-trust organizer's publish returns `pending_review` and the event is a public `404` until approval. Existing recurrence/occurrence tests remain unchanged. |
+| P7-4 | Registration overview shows honest counts and respects attendee privacy | **Verified & passing** | `organizer-admin.test.ts`: two confirmed registrations yield `confirmed=2`; an attendee with `attendee_list_visibility=hidden` is excluded from names and counted in `hiddenCount`; response has no `+98` phone; a different organizer gets `403`. No user id, DM body or export is returned. |
+| P7-5 | Community management is membership-scoped | **Verified & passing** | `GET /me/organizer/communities` returns only communities with an active `manager` membership; the Phase 5 manager tests still pass; community publication honours the Phase 7 review setting. |
+| P7-6 | Every admin page and API enforces server-side authorization | **Verified & passing** | `organizer-admin.test.ts` calls nine admin read routes anonymously (`401`) and as a signed-in non-admin (`403`), and attempts a non-admin suspension (`403` with no audit row). The admin UI calls the same routes; SSR turns a failed admin fetch into `404`, so a non-admin never sees the shell. |
+| P7-7 | Dashboard uses real database counts, not fake statistics | **Verified & passing** | `GET /admin/dashboard` returns counts derived from the tables plus 10 recent audit rows; the test asserts live totals after creating a user/event. The UI renders those values and shows labels rather than fabricated trends. |
+| P7-8 | Account suspension ends sessions, cancels future registrations and is reversible | **Verified & passing** | Integration test: session `401` after suspension; registration becomes `cancelled_by_event`; occurrence count decrements; organizer notice is count-only and contains no attendee phone; restore allows OTP sign-in again; cancelled registrations are not recreated. Self-suspension `400`; another platform admin `409`. |
+| P7-9 | Organizer capability suspension is separate from account suspension | **Verified & passing** | Suspended organizer gets `403 ORGANIZER_SUSPENDED` on workspace routes while the public event stays `200`; restore returns access; both actions write one audit row. The account can still use non-organizer features. |
+| P7-10 | Administrative and moderation actions are audited; audit never contains secrets or free text | **Verified & passing** | The audit writer rejects password/token/authorization/cookie/OTP/phone-shaped keys and free-text `reason/note/details/body/summary` (unit tests). Integration tests assert one row per suspension/verification/moderation/taxonomy/settings action, no reason text in metadata, and no phone/IP/session value in the admin feed. |
+| P7-11 | Reports and moderation actions work from an admin queue | **Verified & passing** | `organizer-admin.test.ts` creates a post report, sees its safe excerpt in `/admin/reports`, hides the post via the existing content route, resolves the report, and finds one `community.post_hide` and one `content.report_resolved` audit row. A `message` target is represented as a private-message label with no body. |
+| P7-12 | System settings are explicitly defined and non-secret | **Verified & passing** | `system_settings` stores only the two documented boolean review switches (default false). The service registry rejects unknown keys/types; the migration test applies `0005`. No payment/secret setting exists. |
+| P7-13 | Taxonomy changes are audited and reversible without deletion | **Verified & passing** | Admin create/deactivate category and create city routes return `201/200`, write one audit row each, and deactivated categories disappear from the public catalog. Rows are never deleted. |
+| P7-14 | Documentation, tests, typecheck, lint, format and production build are green | **Verified & passing** | `pnpm check` (lint, typecheck, **126 unit tests / 18 files**, tokens, config, secret scan, build), `pnpm test:integration` (98 tests / 11 files, including 14 new Phase 7 tests), `pnpm ui:check` **130/130**, `pnpm format:check`, `drizzle-kit check` and `nuxt typecheck` were run on this host. Browser-only flows (modal focus, real install) remain manual, as in Phase 6. |
+
+**Known Phase 7 limits (not waived).** No scheduler exists for future occurrence
+top-up (Phase 4 note), no bulk attendee export (deliberate), no admin editing of
+event content (authorization boundary), and no payments/refunds/settlements
+(scope). Real-browser click-through of every modal is not available here; the
+underlying calls and authorization are covered by integration tests.

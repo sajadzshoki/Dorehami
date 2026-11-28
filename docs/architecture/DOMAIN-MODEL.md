@@ -11,8 +11,8 @@ Business rules, states, and invariants. Schema-level detail (fields, keys, index
 
 ## 2. Organizers
 
-- **Organizer capability** is granted by self-service activation (Provisional) and carries a **verification/trust level**: `new → established` (criteria Provisional: verified phone + N successfully completed events without upheld reports — exact thresholds Open D-04). Admins may suspend the capability.
-- New/low-trust organizers' events and communities enter **publication review**; established organizers publish directly but remain reportable/moderatable.
+- **Organizer capability** is granted by self-service activation (Provisional). Phase 4 activates with `trust_level=established` and `verification_status=verified`; Phase 7 keeps both dimensions explicit and editable. **Verification** is `unverified → pending → verified | rejected` (the owner requests a review, an admin decides). **Trust** is `new | established` and controls automatic publication. Admins may change either dimension and may suspend the capability without suspending the account.
+- New/low-trust, unverified/rejected-profile and review-flagged organizers' events and communities enter **publication review**; established/verified organizers publish directly under the default policy, still subject to admin moderation. `review.events_require_review` and `review.communities_require_review` can force review for everyone. Admins may unpublish/cancel an event, suspend a community, and suspend an organizer capability; each is a separate audited action.
 
 ## 3. Events, series, occurrences
 
@@ -54,7 +54,9 @@ In-app notification per user with `read_at`; the implemented types are
 `registration.confirmed|cancelled|new|attendee_cancelled`,
 `event.material_change|cancelled`, `occurrence.cancelled`,
 `community.join_request|membership_decided|role_changed|approved|rejected`,
-`post.comment|reaction` and `message.received`. Notification content never contains
+`post.comment|reaction`, `message.received`, plus Phase 7's
+`organizer.verification_decided|suspended` and `event.unpublished` — **18** types.
+Notification content never contains
 private message bodies, another attendee's identity, a phone/e-mail or a join URL;
 links are internal, validated paths (THREAT-MODEL T-21).
 
@@ -305,3 +307,42 @@ shipped slice and follows §6, §7, §11 and §12.
   tests only); production boot rejects the memory adapter.
 - There is no orphan sweep or image-derivative pipeline yet; deletion is soft at
   the row and hard at the object.
+
+
+## 14. Phase 7 as-built — organizer workspace and administration
+
+- **Organizer profile.** The owner may change `display_name` and `bio` only.
+  Activation grants `established`/`verified` (Phase 4 provisional policy); an
+  owner can request verification after an admin has moved the profile to
+  `unverified`/`rejected`. A pending request is idempotent. Review notes are
+  admin-only and never returned to the owner or the public.
+- **Capability suspension ≠ account suspension.** Suspending an organizer blocks
+  organizer writes (`403 ORGANIZER_SUSPENDED`) but leaves the account able to use
+  Dorehami and leaves already-published events live. Only an explicit admin
+  unpublish/cancel changes those events.
+- **Account suspension.** Marks the account `suspended`, revokes every session,
+  and cancels the person's **future confirmed** registrations as
+  `cancelled_by_event`, decrementing each occurrence count in the same
+  transaction. Organizers receive a count-only `registration.attendee_cancelled`
+  notice; the suspended person's name/phone never enters the notification. Self
+  suspension and suspending another platform admin are refused. Restoration makes
+  sign-in possible again but does **not** recreate cancelled registrations.
+- **Registration overview.** Owner-only; display names are filtered by each
+  attendee's `attendee_list_visibility` (`hidden` becomes a count). Phones, user
+  ids, DM bodies and bulk export do not exist on the route. Organizers cannot
+  mutate a registration.
+- **Admin scope.** Admins review, unpublish, cancel, suspend, restore and resolve
+  reports. They cannot edit event content, register on behalf, read DMs, or grant
+  themselves a resource they do not manage. Every successful admin mutation
+  writes exactly one audit row; taxonomy is deactivated, never deleted.
+- **Settings.** Only two documented, non-secret booleans exist:
+  `review.events_require_review`, `review.communities_require_review` (default
+  false). The `system_settings` table has no secret column; secrets stay in env.
+- **Audit content.** The append-only log stores actor, action, target type/id and
+  a minimal metadata map (counts, enums, booleans, keys). The writer rejects
+  secret-shaped and free-text keys at runtime. The human-readable suspension
+  reason and review note live on the affected row. IP hashes are not exposed in
+  the admin feed.
+- **Notifications.** Three Phase 7 types were added: verification decision,
+  organizer capability suspension and event unpublish. Phase 6 totals are updated
+  to 18 types in preferences and copy.

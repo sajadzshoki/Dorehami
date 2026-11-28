@@ -52,6 +52,10 @@ const copy: Record<
       title: 'رویداد لغو شد',
       body: (name) => (name ? `«${name}» لغو شد.` : 'یک رویداد شما لغو شد.'),
     },
+    'event.unpublished': {
+      title: 'رویداد از انتشار خارج شد',
+      body: (name) => (name ? `«${name}» پس از بازبینی از دید عمومی خارج شد.` : 'رویداد شما از دید عمومی خارج شد.'),
+    },
     'community.join_request': {
       title: 'درخواست عضویت',
       body: (name) => (name ? `درخواست عضویت تازه‌ای برای «${name}» دارید.` : 'درخواست عضویت تازه‌ای دارید.'),
@@ -71,6 +75,14 @@ const copy: Record<
     'community.rejected': {
       title: 'جامعه تأیید نشد',
       body: (name) => (name ? `«${name}» در بازبینی تأیید نشد.` : 'جامعه شما در بازبینی تأیید نشد.'),
+    },
+    'organizer.verification_decided': {
+      title: 'وضعیت میزبانی',
+      body: () => 'نتیجهٔ بررسی حساب میزبانی شما در دورهمی اعلام شد.',
+    },
+    'organizer.suspended': {
+      title: 'دسترسی میزبانی متوقف شد',
+      body: () => 'امکان ساخت و مدیریت رویدادها فعلاً متوقف شده است.',
     },
     'post.comment': {
       title: 'دیدگاه تازه',
@@ -118,6 +130,13 @@ const copy: Record<
       title: 'Event cancelled',
       body: (name) => (name ? `“${name}” was cancelled.` : 'An event you registered for was cancelled.'),
     },
+    'event.unpublished': {
+      title: 'Event unpublished',
+      body: (name) =>
+        name
+          ? `“${name}” was removed from public discovery after review.`
+          : 'Your event was removed from public discovery.',
+    },
     'community.join_request': {
       title: 'Membership request',
       body: (name) =>
@@ -138,6 +157,14 @@ const copy: Record<
     'community.rejected': {
       title: 'Community not approved',
       body: (name) => (name ? `“${name}” was not approved in review.` : 'Your community was not approved in review.'),
+    },
+    'organizer.verification_decided': {
+      title: 'Organizer review',
+      body: () => 'Your organizer verification decision is available on Dorehami.',
+    },
+    'organizer.suspended': {
+      title: 'Organizer access suspended',
+      body: () => 'Creating and managing events is currently unavailable.',
     },
     'post.comment': {
       title: 'New comment',

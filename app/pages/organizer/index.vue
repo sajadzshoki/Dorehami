@@ -2,6 +2,7 @@
 // Organizer workspace: activation, the event list, and the way in to creation.
 // Every control here maps to an API call that exists; there are no placeholders.
 import type { OrganizerEvent, OrganizerProfile } from '~/types/events'
+import type { OrganizerWorkspaceCounts } from '~/types/admin'
 import { formatEventDate } from '~/utils/datetime'
 
 const { t, locale } = useI18n()
@@ -18,8 +19,10 @@ useSeoMeta({
 const { data: profileData, refresh: refreshProfile } = await useAsyncData(
   'organizer-profile',
   async () => {
-    if (!authenticated.value) return { profile: null as OrganizerProfile | null }
-    const response = await requestFetch<{ data: { profile: OrganizerProfile | null } }>('/api/v1/me/organizer')
+    if (!authenticated.value) return { profile: null as OrganizerProfile | null, counts: null }
+    const response = await requestFetch<{
+      data: { profile: OrganizerProfile | null; counts: OrganizerWorkspaceCounts }
+    }>('/api/v1/me/organizer')
     return response.data
   },
   { watch: [authenticated] },
@@ -36,6 +39,7 @@ const { data: eventsData, refresh: refreshEvents } = await useAsyncData(
 )
 
 const profile = computed(() => profileData.value?.profile ?? null)
+const counts = computed(() => profileData.value?.counts ?? null)
 const events = computed(() => eventsData.value?.items ?? [])
 
 const displayName = ref('')
@@ -91,9 +95,17 @@ function statusTone(status: OrganizerEvent['status']) {
         <h1 class="mt-1 text-3xl font-black text-ink">{{ t('organizer.title') }}</h1>
         <p class="mt-2 max-w-2xl text-sm text-muted">{{ t('organizer.lead') }}</p>
       </div>
-      <UiAppButton v-if="profile && !profile.suspended" :to="localePath('/organizer/events/new')" icon="calendar-plus">
-        {{ t('organizer.newEvent') }}
-      </UiAppButton>
+      <div v-if="profile" class="flex flex-wrap gap-2">
+        <UiAppButton variant="secondary" :to="localePath('/organizer/profile')" icon="user">
+          {{ t('organizer.profile.title') }}
+        </UiAppButton>
+        <UiAppButton variant="secondary" :to="localePath('/organizer/communities')" icon="communities">
+          {{ t('organizer.communities.title') }}
+        </UiAppButton>
+        <UiAppButton v-if="!profile.suspended" :to="localePath('/organizer/events/new')" icon="calendar-plus">
+          {{ t('organizer.newEvent') }}
+        </UiAppButton>
+      </div>
     </header>
 
     <UiAppEmptyState
@@ -130,8 +142,41 @@ function statusTone(status: OrganizerEvent['status']) {
               {{ t('organizer.trust') }}:
               {{ profile.trustLevel === 'established' ? t('organizer.trustEstablished') : t('organizer.trustNew') }}
             </p>
+            <span
+              class="mt-1 inline-block rounded-pill px-2 py-0.5 text-2xs font-bold"
+              :class="
+                profile.verificationStatus === 'verified'
+                  ? 'bg-success-soft text-success'
+                  : profile.verificationStatus === 'pending'
+                    ? 'bg-warning-soft text-warning'
+                    : 'bg-sunken text-muted'
+              "
+            >
+              {{ t(`organizer.verification.${profile.verificationStatus}`) }}
+            </span>
           </div>
         </div>
+
+        <dl v-if="counts" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70">
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.counts.events') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">
+              {{ formatNumber(counts.events, locale as 'fa' | 'en') }}
+            </dd>
+          </div>
+          <div class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70">
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.counts.registrations') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">
+              {{ formatNumber(counts.upcomingRegistrations, locale as 'fa' | 'en') }}
+            </dd>
+          </div>
+          <div class="rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70">
+            <dt class="text-2xs font-semibold text-subtle">{{ t('organizer.counts.communities') }}</dt>
+            <dd class="mt-1 text-2xl font-black tabular-nums text-ink">
+              {{ formatNumber(counts.communities, locale as 'fa' | 'en') }}
+            </dd>
+          </div>
+        </dl>
 
         <section class="mt-8">
           <h2 class="text-xl font-extrabold text-ink">{{ t('organizer.myEvents') }}</h2>

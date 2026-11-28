@@ -31,6 +31,7 @@ import { apiError, validationFailed } from '../../utils/errors'
 import { record } from '../audit'
 import { notify } from '../notifications'
 import { requireOrganizer } from '../organizer'
+import { getBooleanSetting } from '../admin/settings'
 import { resolveCategoryIds, resolveCityId } from '../catalog'
 import { buildSearchText } from './search'
 import { randomSlug, slugifyAscii } from './slug'
@@ -440,8 +441,10 @@ export async function publishEvent(
     assertPublishableSchedule(event, now, occurrences)
 
     // Trust gates review, not creation (DOMAIN-MODEL §2). A `new` organizer's
-    // event waits for an admin; an `established` one publishes directly.
-    const status = organizer.trustLevel === 'established' ? 'published' : 'pending_review'
+    // event waits for an admin; an `established` one publishes directly unless
+    // the platform-wide review setting is on.
+    const forceReview = await getBooleanSetting(asDatabase(tx), 'review.events_require_review')
+    const status = organizer.trustLevel === 'established' && !forceReview ? 'published' : 'pending_review'
     await asDatabase(tx)
       .update(events)
       .set({
@@ -504,7 +507,7 @@ export async function reviewEvent(
       action: decision === 'approve' ? 'event.approved' : 'event.rejected',
       targetType: 'event',
       targetId: eventId,
-      metadata: { reason: reason ? reason.slice(0, 200) : null },
+      metadata: { hasExplanation: Boolean(reason) },
     })
     return getOrganizerEvent(asDatabase(tx), event.organizerId, eventId)
   })
@@ -1066,3 +1069,82 @@ export async function listPublicOccurrences(
 }
 
 export type { EventDetail, EventSummary }
+
+/* --------------------------------------------------------- admin moderation */
+
+/** Remove a published event from discovery without touching registrations. */
+export async function adminUnpublishEvent(
+  db: Database,
+  adminUserId: string,
+  eventId: string,
+  reason: string | null,
+  now: Date = new Date(),
+): Promise<OrganizerEvent> {
+  return db.transaction(async (tx) => {
+    const event = await loadEventRow(asDatabase(tx), eventId)
+    if (event.publicationStatus !== 'published') {
+      throw apiError(409, 'INVALID_STATE_TRANSITION', { reason: 'not_published' })
+    }
+    await asDatabase(tx)
+      .update(events)
+      .set({ publicationStatus: 'unpublished', publishedAt: null, updatedAt: now })
+      .where(eq(events.id, eventId))
+    await record(asDatabase(tx), {
+      actorUserId: adminUserId,
+      action: 'admin.event_unpublished',
+      targetType: 'event',
+      targetId: eventId,
+      metadata: { hasExplanation: Boolean(reason) },
+    })
+    await notify(asDatabase(tx), [
+      {
+        userId: event.organizerId,
+        type: 'event.unpublished',
+        payload: { eventId, eventTitle: event.title },
+        linkPath: `/organizer/events/${eventId}`,
+      },
+    ])
+    return getOrganizerEvent(asDatabase(tx), event.organizerId, eventId)
+  })
+}
+
+/** Admin cancellation: same notification semantics as the owner path, audited. */
+export async function adminCancelEvent(
+  db: Database,
+  adminUserId: string,
+  eventId: string,
+  reason: string | null,
+  now: Date = new Date(),
+): Promise<{ event: OrganizerEvent; cancelledOccurrences: number; notifiedUsers: number }> {
+  return db.transaction(async (tx) => {
+    const event = await loadEventRow(asDatabase(tx), eventId)
+    if (event.publicationStatus === 'cancelled') {
+      throw apiError(409, 'INVALID_STATE_TRANSITION', { reason: 'already_cancelled' })
+    }
+    const result = await cancelOccurrenceRows(asDatabase(tx), event, reason, now)
+    await asDatabase(tx)
+      .update(events)
+      .set({ publicationStatus: 'cancelled', updatedAt: now })
+      .where(eq(events.id, eventId))
+    await notify(asDatabase(tx), [
+      {
+        userId: event.organizerId,
+        type: 'event.cancelled',
+        payload: { eventId, eventTitle: event.title },
+        linkPath: `/organizer/events/${eventId}`,
+      },
+    ])
+    await record(asDatabase(tx), {
+      actorUserId: adminUserId,
+      action: 'admin.event_cancelled',
+      targetType: 'event',
+      targetId: eventId,
+      metadata: {
+        occurrences: result.cancelledOccurrences,
+        notified: result.notifiedUsers,
+        hasExplanation: Boolean(reason),
+      },
+    })
+    return { event: await getOrganizerEvent(asDatabase(tx), event.organizerId, eventId), ...result }
+  })
+}

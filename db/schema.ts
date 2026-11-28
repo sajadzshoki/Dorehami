@@ -15,6 +15,8 @@
  * materialized occurrences, category tags, registrations and notifications.
  * Phase 5 adds communities, memberships, posts/comments/reactions, direct
  * messaging, blocking, reports and private media metadata.
+ * Phase 7 adds organizer verification metadata and the small, non-secret
+ * `system_settings` registry used to force publication review.
  */
 import { sql } from 'drizzle-orm'
 import {
@@ -294,14 +296,52 @@ export const organizerProfiles = pgTable(
     bio: text('bio'),
     trustLevel: text('trust_level').$type<OrganizerTrust>().notNull().default('established'),
     verificationStatus: text('verification_status').$type<OrganizerVerification>().notNull().default('verified'),
+    /** When the organizer asked for a verification decision. Never public. */
+    verificationRequestedAt: timestamp('verification_requested_at', { withTimezone: true }),
+    verificationReviewedAt: timestamp('verification_reviewed_at', { withTimezone: true }),
+    verificationReviewedBy: uuid('verification_reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Admin-only decision note. Not returned by any public organizer payload. */
+    verificationNote: text('verification_note'),
     suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    /** Admin-only capability-suspension reason. */
+    suspendedReason: text('suspended_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check('organizer_trust_check', inList('trust_level', ORGANIZER_TRUST_LEVELS)),
     check('organizer_verification_check', inList('verification_status', ORGANIZER_VERIFICATION)),
+    check(
+      'organizer_verification_note_len',
+      sql`${table.verificationNote} is null or char_length(${table.verificationNote}) <= 500`,
+    ),
+    check(
+      'organizer_suspended_reason_len',
+      sql`${table.suspendedReason} is null or char_length(${table.suspendedReason}) <= 500`,
+    ),
     index('organizer_profiles_suspended_idx').on(table.suspendedAt),
+    index('organizer_profiles_verification_idx').on(table.verificationStatus, table.createdAt),
+  ],
+)
+
+/**
+ * Small, explicitly typed operational settings registry (ERD §2).
+ *
+ * Only the keys in `server/services/admin/settings.ts` may be written, and none
+ * of them is a secret. Secrets remain environment variables; a database row is
+ * never an authentication input.
+ */
+export const systemSettings = pgTable(
+  'system_settings',
+  {
+    key: text('key').primaryKey(),
+    value: jsonb('value').$type<string | number | boolean | null>().notNull(),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('system_settings_key_len', sql`char_length(${table.key}) between 1 and 80`),
+    index('system_settings_updated_idx').on(table.updatedAt),
   ],
 )
 
@@ -907,4 +947,5 @@ export const schema = {
   directMessages,
   contentReports,
   mediaAssets,
+  systemSettings,
 } as const

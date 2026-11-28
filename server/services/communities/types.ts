@@ -112,6 +112,9 @@ export interface ReportView {
   status: ReportStatus
   createdAt: string
   reporter: PostAuthor | null
+  /** A safe preview for the admin queue; never a DM body or report free text. */
+  target: { label: string; status: string | null; excerpt: string | null; href: string | null } | null
+  handledBy: PostAuthor | null
   resolutionNote: string | null
   handledAt: string | null
 }
@@ -131,4 +134,16 @@ export interface MessageView {
   body: string
   createdAt: string
   readAt: string | null
+}
+
+/** Organizer workspace: communities the user can actually manage right now. */
+export interface ManagedCommunityView {
+  id: string
+  slug: string
+  name: string
+  status: CommunityStatus
+  memberCount: number
+  postCount: number
+  eventCount: number
+  createdAt: string
 }

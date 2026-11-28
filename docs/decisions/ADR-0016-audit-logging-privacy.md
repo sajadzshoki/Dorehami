@@ -15,3 +15,20 @@ Option 1. Audited: admin actions, capability grant/suspend, verification & moder
 
 ## Consequences
 Admin UI gets a trustworthy audit view (MVP scope); developers must use the audit service, enforced by review + tests that each admin mutation writes exactly one entry.
+
+## Phase 7 implementation note
+
+The Phase 7 admin surface writes one appended row per successful mutation
+(suspension/restoration, verification decision, trust change, capability
+suspension, event unpublish/cancel, community suspend/restore, taxonomy and
+settings). `server/services/audit.ts` now **rejects** metadata containing
+secret-shaped keys (password/token/authorization/cookie/OTP/phone) or free-text
+keys (`reason`, `note`, `details`, `body`, `summary`) before the insert, so a new
+call site cannot quietly reintroduce a leak. Human explanations live on the
+affected domain row (`users.suspended_reason`,
+`organizer_profiles.verification_note`, report resolution note). The admin feed
+returns actor, action, target, timestamp and the minimal metadata map; it omits the
+request IP hash. `system_settings` audits by key and previous/next value, never by
+request body. Unit tests exercise the deny-list, and integration tests assert one
+row per action plus the absence of reason text, phone numbers and session values in
+the serialized feed.

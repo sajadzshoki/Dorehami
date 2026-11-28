@@ -35,12 +35,14 @@ import { buildSearchText, searchTerms } from '../events/search'
 import { slugifyAscii } from '../events/slug'
 import { record as auditRecord } from '../audit'
 import { notify } from '../notifications'
+import { getBooleanSetting } from '../admin/settings'
 import type {
   CityRef,
   CommunityDetail,
   CommunityMembershipView,
   CommunitySummary,
   MembershipRequestView,
+  ManagedCommunityView,
 } from './types'
 
 interface CommunityRow {
@@ -542,7 +544,8 @@ export async function publishCommunity(db: Database, userId: string, communityId
     .from(organizerProfiles)
     .where(eq(organizerProfiles.userId, userId))
     .limit(1)
-  const established = trust[0]?.trustLevel === 'established'
+  const established =
+    trust[0]?.trustLevel === 'established' && !(await getBooleanSetting(db, 'review.communities_require_review'))
   await db
     .update(communities)
     .set({
@@ -634,7 +637,7 @@ export async function archiveCommunity(
       action: 'community.archived',
       targetType: 'community',
       targetId: communityId,
-      metadata: { reason },
+      metadata: { hasExplanation: Boolean(reason) },
     })
   })
 }
@@ -930,4 +933,55 @@ export async function requireActiveMembership(db: Database, communityId: string,
   const row = await activeMembership(db, communityId, userId)
   if (!row) throw apiError(403, 'FORBIDDEN', { reason: 'membership_required' })
   return row
+}
+
+/**
+ * Communities where the acting user currently holds an active manager row.
+ * Community management is resource-scoped: this read never grants rights to a
+ * community the membership row does not cover.
+ */
+export async function listManagedCommunities(db: Database, userId: string): Promise<ManagedCommunityView[]> {
+  const rows = await db
+    .select({
+      id: communities.id,
+      slug: communities.slug,
+      name: communities.name,
+      status: communities.publicationStatus,
+      createdAt: communities.createdAt,
+      memberCount: sql<number>`
+        (select count(*) from ${communityMemberships}
+         where ${communityMemberships.communityId} = ${communities.id} and ${communityMemberships.status} = 'active')
+      `.mapWith(Number),
+      postCount: sql<number>`
+        (select count(*) from ${communityPosts}
+         where ${communityPosts.communityId} = ${communities.id} and ${communityPosts.status} = 'published')
+      `.mapWith(Number),
+      eventCount: sql<number>`
+        (select count(*) from ${events}
+         where ${events.communityId} = ${communities.id} and ${events.publicationStatus} = 'published'
+           and ${events.deletedAt} is null)
+      `.mapWith(Number),
+    })
+    .from(communities)
+    .innerJoin(
+      communityMemberships,
+      and(
+        eq(communityMemberships.communityId, communities.id),
+        eq(communityMemberships.userId, userId),
+        eq(communityMemberships.role, 'manager'),
+        eq(communityMemberships.status, 'active'),
+      ),
+    )
+    .where(isNull(communities.deletedAt))
+    .orderBy(desc(communities.updatedAt))
+  return rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: row.status,
+    memberCount: row.memberCount,
+    postCount: row.postCount,
+    eventCount: row.eventCount,
+    createdAt: row.createdAt.toISOString(),
+  }))
 }

@@ -132,6 +132,7 @@ export interface OrganizerProfile {
   bio: string | null
   trustLevel: 'new' | 'established'
   verificationStatus: 'unverified' | 'pending' | 'verified' | 'rejected'
+  verificationRequestedAt: string | null
   suspended: boolean
   createdAt: string
 }

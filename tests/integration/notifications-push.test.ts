@@ -65,6 +65,7 @@ describe('notifications and push', () => {
 
   beforeEach(async () => {
     await harness.db.execute(sql`truncate table
+      system_settings,
       event_registrations, event_occurrences, event_series, event_categories, events,
       organizer_profiles, notifications, notification_preferences, push_deliveries,
       push_subscriptions, otp_challenges, sessions, rate_limits, user_interests,
@@ -163,7 +164,10 @@ describe('notifications and push', () => {
       { cookie: attendee.cookie },
     )
     expect(defaults.status).toBe(200)
-    expect(defaults.body.data.preferences).toHaveLength(15)
+    expect(defaults.body.data.preferences).toHaveLength(18)
+    expect(defaults.body.data.preferences.map((row) => row.type)).toEqual(
+      expect.arrayContaining(['organizer.verification_decided', 'organizer.suspended', 'event.unpublished']),
+    )
     expect(defaults.body.data.preferences.every((row) => row.push)).toBe(true)
 
     const updated = await harness.call<{ data: { preferences: { type: string; push: boolean }[] } }>(
@@ -175,7 +179,7 @@ describe('notifications and push', () => {
       },
     )
     expect(updated.status).toBe(200)
-    expect(updated.body.data.preferences).toHaveLength(15)
+    expect(updated.body.data.preferences).toHaveLength(18)
     expect(updated.body.data.preferences.find((row) => row.type === 'message.received')!.push).toBe(false)
 
     const persisted = await harness.call<{ data: { preferences: { type: string; push: boolean }[] } }>(

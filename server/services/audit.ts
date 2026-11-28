@@ -17,6 +17,28 @@ import { auditLogs } from '../../db/schema'
 
 export type AuditMetadata = Record<string, string | number | boolean | null>
 
+/**
+ * Keys that must never reach the append-only log, even by accident.
+ *
+ * The writer accepts scalar metadata only, but a future call site could still
+ * pass `{ token: '…' }`. This deny-list turns that mistake into a 500 during
+ * development/tests instead of a permanent secret in an undeletable table.
+ * `reason`/`note`/`details` are also excluded: moderation notes are free text
+ * supplied by a person and belong in a domain column, not in audit metadata.
+ */
+const FORBIDDEN_METADATA_KEY =
+  /(pass(word)?|token|secret|otp|code|authorization|cookie|session|phone|message|body|content|details|reason|note)/i
+
+export function assertSafeAuditMetadata(metadata: AuditMetadata | undefined): void {
+  if (!metadata) return
+  for (const [key, value] of Object.entries(metadata)) {
+    if (FORBIDDEN_METADATA_KEY.test(key)) throw new Error(`unsafe audit metadata key: ${key}`)
+    if (typeof value === 'string' && value.length > 200) {
+      throw new Error(`audit metadata value too long: ${key}`)
+    }
+  }
+}
+
 export interface AuditEntry {
   actorUserId?: string | null
   action: string
@@ -27,6 +49,7 @@ export interface AuditEntry {
 }
 
 export async function record(db: Database, entry: AuditEntry): Promise<void> {
+  assertSafeAuditMetadata(entry.metadata)
   await db.insert(auditLogs).values({
     actorUserId: entry.actorUserId ?? null,
     action: entry.action,

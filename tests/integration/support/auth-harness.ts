@@ -49,6 +49,10 @@ import registerOccurrence from '../../../server/api/v1/occurrences/[id]/registra
 import attendeesGet from '../../../server/api/v1/occurrences/[id]/attendees.get'
 import organizerGet from '../../../server/api/v1/me/organizer/index.get'
 import organizerActivate from '../../../server/api/v1/me/organizer/index.post'
+import organizerPatch from '../../../server/api/v1/me/organizer/index.patch'
+import organizerVerificationRequest from '../../../server/api/v1/me/organizer/verification.post'
+import organizerCommunitiesGet from '../../../server/api/v1/me/organizer/communities/index.get'
+import organizerEventRegistrationsGet from '../../../server/api/v1/me/organizer/events/[id]/registrations.get'
 import organizerEventsGet from '../../../server/api/v1/me/organizer/events/index.get'
 import organizerEventsPost from '../../../server/api/v1/me/organizer/events/index.post'
 import organizerEventGet from '../../../server/api/v1/me/organizer/events/[id].get'
@@ -72,6 +76,29 @@ import pushSubscriptionsPost from '../../../server/api/v1/push/subscriptions/ind
 import pushSubscriptionsDelete from '../../../server/api/v1/push/subscriptions/index.delete'
 import organizerPageGet from '../../../server/api/v1/organizers/[slug].get'
 import adminReview from '../../../server/api/v1/admin/events/[id]/review.post'
+import adminDashboard from '../../../server/api/v1/admin/dashboard.get'
+import adminUsersList from '../../../server/api/v1/admin/users/index.get'
+import adminUserGet from '../../../server/api/v1/admin/users/[id].get'
+import adminUserSuspend from '../../../server/api/v1/admin/users/[id]/suspend.post'
+import adminUserRestore from '../../../server/api/v1/admin/users/[id]/restore.post'
+import adminOrganizersList from '../../../server/api/v1/admin/organizers/index.get'
+import adminOrganizerVerification from '../../../server/api/v1/admin/organizers/[id]/verification.post'
+import adminOrganizerTrust from '../../../server/api/v1/admin/organizers/[id]/trust.post'
+import adminOrganizerSuspend from '../../../server/api/v1/admin/organizers/[id]/suspend.post'
+import adminOrganizerRestore from '../../../server/api/v1/admin/organizers/[id]/restore.post'
+import adminEventsList from '../../../server/api/v1/admin/events/index.get'
+import adminEventUnpublish from '../../../server/api/v1/admin/events/[id]/unpublish.post'
+import adminEventCancel from '../../../server/api/v1/admin/events/[id]/cancel.post'
+import adminCommunitiesList from '../../../server/api/v1/admin/communities/index.get'
+import adminCommunityStatus from '../../../server/api/v1/admin/communities/[id]/status.post'
+import adminAuditList from '../../../server/api/v1/admin/audit-logs.get'
+import adminSettingsGet from '../../../server/api/v1/admin/settings/index.get'
+import adminSettingsPatch from '../../../server/api/v1/admin/settings/index.patch'
+import adminTaxonomyGet from '../../../server/api/v1/admin/taxonomy.get'
+import adminCategoryCreate from '../../../server/api/v1/admin/categories/index.post'
+import adminCategoryPatch from '../../../server/api/v1/admin/categories/[id].patch'
+import adminCityCreate from '../../../server/api/v1/admin/cities/index.post'
+import adminCityPatch from '../../../server/api/v1/admin/cities/[id].patch'
 
 import communitiesList from '../../../server/api/v1/communities/index.get'
 import communitiesCreate from '../../../server/api/v1/communities/index.post'
@@ -178,6 +205,10 @@ const ROUTES: [string, string, RouteModule][] = [
   ['GET', '/api/v1/occurrences/:id/attendees', attendeesGet as RouteModule],
   ['GET', '/api/v1/me/organizer', organizerGet as RouteModule],
   ['POST', '/api/v1/me/organizer', organizerActivate as RouteModule],
+  ['PATCH', '/api/v1/me/organizer', organizerPatch as RouteModule],
+  ['POST', '/api/v1/me/organizer/verification', organizerVerificationRequest as RouteModule],
+  ['GET', '/api/v1/me/organizer/communities', organizerCommunitiesGet as RouteModule],
+  ['GET', '/api/v1/me/organizer/events/:id/registrations', organizerEventRegistrationsGet as RouteModule],
   ['GET', '/api/v1/me/organizer/events', organizerEventsGet as RouteModule],
   ['POST', '/api/v1/me/organizer/events', organizerEventsPost as RouteModule],
   ['GET', '/api/v1/me/organizer/events/:id', organizerEventGet as RouteModule],
@@ -205,6 +236,29 @@ const ROUTES: [string, string, RouteModule][] = [
   ['DELETE', '/api/v1/push/subscriptions', pushSubscriptionsDelete as RouteModule],
   ['GET', '/api/v1/organizers/:slug', organizerPageGet as RouteModule],
   ['POST', '/api/v1/admin/events/:id/review', adminReview as RouteModule],
+  ['GET', '/api/v1/admin/dashboard', adminDashboard as RouteModule],
+  ['GET', '/api/v1/admin/users', adminUsersList as RouteModule],
+  ['GET', '/api/v1/admin/users/:id', adminUserGet as RouteModule],
+  ['POST', '/api/v1/admin/users/:id/suspend', adminUserSuspend as RouteModule],
+  ['POST', '/api/v1/admin/users/:id/restore', adminUserRestore as RouteModule],
+  ['GET', '/api/v1/admin/organizers', adminOrganizersList as RouteModule],
+  ['POST', '/api/v1/admin/organizers/:id/verification', adminOrganizerVerification as RouteModule],
+  ['POST', '/api/v1/admin/organizers/:id/trust', adminOrganizerTrust as RouteModule],
+  ['POST', '/api/v1/admin/organizers/:id/suspend', adminOrganizerSuspend as RouteModule],
+  ['POST', '/api/v1/admin/organizers/:id/restore', adminOrganizerRestore as RouteModule],
+  ['GET', '/api/v1/admin/events', adminEventsList as RouteModule],
+  ['POST', '/api/v1/admin/events/:id/unpublish', adminEventUnpublish as RouteModule],
+  ['POST', '/api/v1/admin/events/:id/cancel', adminEventCancel as RouteModule],
+  ['GET', '/api/v1/admin/communities', adminCommunitiesList as RouteModule],
+  ['POST', '/api/v1/admin/communities/:id/status', adminCommunityStatus as RouteModule],
+  ['GET', '/api/v1/admin/audit-logs', adminAuditList as RouteModule],
+  ['GET', '/api/v1/admin/settings', adminSettingsGet as RouteModule],
+  ['PATCH', '/api/v1/admin/settings', adminSettingsPatch as RouteModule],
+  ['GET', '/api/v1/admin/taxonomy', adminTaxonomyGet as RouteModule],
+  ['POST', '/api/v1/admin/categories', adminCategoryCreate as RouteModule],
+  ['PATCH', '/api/v1/admin/categories/:id', adminCategoryPatch as RouteModule],
+  ['POST', '/api/v1/admin/cities', adminCityCreate as RouteModule],
+  ['PATCH', '/api/v1/admin/cities/:id', adminCityPatch as RouteModule],
   ['GET', '/api/v1/communities', communitiesList as RouteModule],
   ['POST', '/api/v1/communities', communitiesCreate as RouteModule],
   ['GET', '/api/v1/communities/by-slug/:slug', communityDetail as RouteModule],

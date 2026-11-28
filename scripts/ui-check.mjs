@@ -50,6 +50,8 @@ const ROUTES = [
   '/notifications',
   '/login',
   '/organizer',
+  '/organizer/profile',
+  '/organizer/communities',
   '/me/registrations',
   '/messages',
 ]
@@ -57,6 +59,26 @@ const LOCALES = [
   { code: 'fa', dir: 'rtl' },
   { code: 'en', dir: 'ltr' },
 ]
+
+// Admin pages must not disclose their existence to anonymous visitors: each one
+// fetches an admin-only API, and the page turns the refusal into a 404. Signed-in
+// admin rendering is covered by the integration authorization tests.
+const ADMIN_ROUTES = [
+  '/admin',
+  '/admin/users',
+  '/admin/organizers',
+  '/admin/events',
+  '/admin/communities',
+  '/admin/reports',
+  '/admin/audit',
+  '/admin/settings',
+]
+for (const locale of ['fa', 'en']) {
+  for (const route of ADMIN_ROUTES) {
+    const page = await get(`/${locale}${route}`)
+    record(`${locale} ${route} hidden from anonymous`, page.status === 404, `status ${page.status}`)
+  }
+}
 
 // The prefix strategy negotiates a bare URL to the default locale.
 const root = await get('/')

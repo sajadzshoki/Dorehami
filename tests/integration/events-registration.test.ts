@@ -46,6 +46,7 @@ describe('event registration, capacity and privacy', () => {
 
   beforeEach(async () => {
     await harness.db.execute(sql`truncate table
+      system_settings,
       event_registrations, event_occurrences, event_series, event_categories, events,
       organizer_profiles, notifications, otp_challenges, sessions, rate_limits,
       user_interests, user_profiles, audit_logs, users cascade`)

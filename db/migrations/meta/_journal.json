@@ -36,6 +36,13 @@
       "when": 1795889403538,
       "tag": "0004_notifications_pwa",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795895208954,
+      "tag": "0005_organizer_admin",
+      "breakpoints": true
     }
   ]
 }

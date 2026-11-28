@@ -159,7 +159,7 @@ export async function createReport(
     action: 'content.reported',
     targetType: input.targetType,
     targetId: input.targetId,
-    metadata: { reason: input.reason },
+    metadata: { category: input.reason },
   })
   return rows[0]
 }
@@ -185,21 +185,18 @@ export async function listReports(
     .select({ count: sql<number>`count(*)`.mapWith(Number) })
     .from(contentReports)
     .where(conditions.length ? and(...conditions) : undefined)
-  return {
-    items: rows.map((row) => ({
-      id: row.report.id,
-      targetType: row.report.targetType,
-      targetId: row.report.targetId,
-      reason: row.report.reason,
-      details: row.report.details,
-      status: row.report.status,
-      createdAt: row.report.createdAt.toISOString(),
-      reporter: row.report.reporterId ? { userId: row.report.reporterId, displayName: row.displayName ?? '' } : null,
-      resolutionNote: row.report.resolutionNote,
-      handledAt: row.report.handledAt?.toISOString() ?? null,
-    })),
-    total: totals[0]?.count ?? 0,
+  const items: ReportView[] = []
+  for (const row of rows) {
+    const target = await loadTargetPreview(db, row.report.targetType, row.report.targetId)
+    items.push(
+      toReportView(
+        row.report,
+        row.report.reporterId ? { userId: row.report.reporterId, displayName: row.displayName ?? '' } : null,
+        target,
+      ),
+    )
   }
+  return { items, total: totals[0]?.count ?? 0 }
 }
 
 export async function resolveReport(
@@ -233,6 +230,119 @@ export async function resolveReport(
   })
   const row = updated[0]
   if (!row) throw apiError(500, 'INTERNAL')
+  const target = await loadTargetPreview(db, row.targetType, row.targetId)
+  const reporterRows = await db
+    .select({ displayName: userProfiles.displayName })
+    .from(users)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .where(eq(users.id, row.reporterId))
+    .limit(1)
+  const adminRows = await db
+    .select({ displayName: userProfiles.displayName })
+    .from(users)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .where(eq(users.id, adminId))
+    .limit(1)
+  return toReportView(row, { userId: row.reporterId, displayName: reporterRows[0]?.displayName ?? '' }, target, {
+    userId: adminId,
+    displayName: adminRows[0]?.displayName ?? '',
+  })
+}
+
+/**
+ * Admin-queue preview of a report target. Message reports deliberately have no
+ * body: D-06 keeps DMs unreadable by admins, so the queue shows only that a
+ * message was reported (the reporters were its two participants).
+ */
+async function loadTargetPreview(
+  db: Database,
+  targetType: ReportTargetType,
+  targetId: string,
+): Promise<{ label: string; status: string | null; excerpt: string | null; href: string | null } | null> {
+  if (targetType === 'community') {
+    const rows = await db
+      .select({ name: communities.name, slug: communities.slug, status: communities.publicationStatus })
+      .from(communities)
+      .where(eq(communities.id, targetId))
+      .limit(1)
+    const row = rows[0]
+    return row ? { label: row.name, status: row.status, excerpt: null, href: `/communities/${row.slug}` } : null
+  }
+  if (targetType === 'post') {
+    const rows = await db
+      .select({
+        body: communityPosts.body,
+        status: communityPosts.status,
+        slug: communities.slug,
+        name: communities.name,
+      })
+      .from(communityPosts)
+      .innerJoin(communities, eq(communities.id, communityPosts.communityId))
+      .where(eq(communityPosts.id, targetId))
+      .limit(1)
+    const row = rows[0]
+    return row
+      ? {
+          label: row.name,
+          status: row.status,
+          excerpt: row.body.slice(0, 160),
+          href: `/communities/${row.slug}`,
+        }
+      : null
+  }
+  if (targetType === 'comment') {
+    const rows = await db
+      .select({
+        body: comments.body,
+        status: comments.status,
+        slug: communities.slug,
+        name: communities.name,
+      })
+      .from(comments)
+      .innerJoin(communityPosts, eq(communityPosts.id, comments.postId))
+      .innerJoin(communities, eq(communities.id, communityPosts.communityId))
+      .where(eq(comments.id, targetId))
+      .limit(1)
+    const row = rows[0]
+    return row
+      ? {
+          label: row.name,
+          status: row.status,
+          excerpt: row.body.slice(0, 160),
+          href: `/communities/${row.slug}`,
+        }
+      : null
+  }
+  if (targetType === 'event') {
+    const rows = await db
+      .select({ title: events.title, slug: events.slug, status: events.publicationStatus })
+      .from(events)
+      .where(eq(events.id, targetId))
+      .limit(1)
+    const row = rows[0]
+    return row ? { label: row.title, status: row.status, excerpt: null, href: `/events/${row.slug}` } : null
+  }
+  if (targetType === 'user') {
+    const rows = await db
+      .select({ displayName: userProfiles.displayName, status: users.status })
+      .from(users)
+      .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+      .where(eq(users.id, targetId))
+      .limit(1)
+    const row = rows[0]
+    return row
+      ? { label: row.displayName || 'User', status: row.status, excerpt: null, href: `/profiles/${targetId}` }
+      : null
+  }
+  return { label: 'Private message', status: null, excerpt: null, href: null }
+}
+
+function toReportView(
+  row: typeof contentReports.$inferSelect,
+  reporter: { userId: string; displayName: string } | null,
+  target: ReportView['target'],
+  handledBy: { userId: string; displayName: string } | null = null,
+): ReportView {
   return {
     id: row.id,
     targetType: row.targetType,
@@ -241,7 +351,9 @@ export async function resolveReport(
     details: row.details,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
-    reporter: null,
+    reporter,
+    target,
+    handledBy,
     resolutionNote: row.resolutionNote,
     handledAt: row.handledAt?.toISOString() ?? null,
   }
