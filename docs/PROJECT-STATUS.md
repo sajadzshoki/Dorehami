@@ -102,7 +102,7 @@ R-1 Recurrence regeneration/DST semantics (mitigations now specified: ADR-0007 +
 | Health/readiness | `server/api/health.get.ts`, `server/api/ready.get.ts`, `server/utils/readiness.ts` | yes |
 | Image & infra | `Dockerfile`, `compose.yaml`, `compose.prod.yaml`, `scripts/image-check.ts` | static only |
 | Tooling | `eslint.config.mjs`, `.prettierrc.json`, `vitest.config.ts`, `tests/{unit,integration,support}`, `scripts/{config-check,secret-scan}.ts` | yes |
-| CI | **not committed** — the workflow was written and validated but the session's GitHub token may not create workflow files (`without workflows permission`). Commands it wraps (`pnpm check`, `test:integration`, `image:check`) all pass locally | no |
+| CI | **not committed** — full YAML preserved in `docs/operations/CI-WORKFLOW.md`; the session's GitHub token may not create workflow files (`without workflows permission`). Commands it wraps (`pnpm check`, `test:integration`, `image:check`) all pass locally | no |
 | Docs | `docs/operations/{SETUP,MIGRATIONS,IMAGE-WORKFLOW}.md`; ADR-0001/0003/0004/0018 updated; ENVIRONMENT-AND-SECRETS aligned | yes |
 
 ### 6.2 AC-P1 classification (detail in ACCEPTANCE-CRITERIA)

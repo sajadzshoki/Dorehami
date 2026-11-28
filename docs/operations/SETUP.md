@@ -111,7 +111,8 @@ These belong to Phases 2+ and are listed as exclusions in the roadmap.
 ## 7. Continuous integration (pending — must be added by a maintainer)
 
 A CI workflow (`.github/workflows/ci.yml`: `verify`, `migrations`, `image` jobs)
-was written and validated locally, but **could not be committed**: the
+was written and validated locally — its full text is preserved in
+[CI-WORKFLOW.md](CI-WORKFLOW.md) — but **could not be committed**: the
 integration token used for this session is not permitted to create files under
 `.github/workflows/` (GitHub returns `refusing to allow a GitHub App to create or
 update workflow ... without workflows permission`). The file is therefore **not
