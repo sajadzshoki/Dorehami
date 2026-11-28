@@ -28,3 +28,29 @@ Language switcher is a real navigable control with `hreflang` equivalents; mixed
 ## 5. Open items
 
 D-09 default language/launch market · D-12 Persian typeface selection (Phase 2) · D-08 slug-per-locale vs single slug (Phase 2/3) · calendar override UX (Phase 2).
+
+## 6. Phase 2 outcome (implemented and verified)
+
+- **Routing:** `@nuxtjs/i18n` 10.7.0 with `strategy: 'prefix'`; `/fa/…` and
+  `/en/…` always carry their language, a bare URL 302s to the negotiated locale
+  (cookie `dorehami_locale` → `Accept-Language` → `fa`). The language switcher is
+  a pair of real links (`hreflang`) to the equivalent page, verified for all
+  nine routes by `pnpm ui:check`.
+- **Direction:** `<html lang="fa-IR" dir="rtl">` / `lang="en-US" dir="ltr"` is
+  emitted **server-side** (`app/plugins/i18n-head.ts`), so there is no
+  client-side flip; layouts use logical properties only.
+- **Dates:** `jalaali-js` (MIT) owns Jalali conversion and month lengths; `Intl`
+  owns wording, weekday names, and digits. The calendar page therefore renders a
+  Jalali month grid with Persian digits in `fa` and a Gregorian grid in `en`;
+  Persian weeks start Saturday, English weeks Sunday. Unit tests pin the Nowruz
+  boundary, 1403's leap-year Esfand, month lengths, rollover and grid alignment.
+- **D-12 closed:** Vazirmatn (fa) + Inter (la), variable and self-hosted.
+- **D-09 unchanged:** default locale stays `fa` as a provisional product decision;
+  the switch mechanism is implemented, the launch-market choice is not a
+  technical one.
+- **D-08 unchanged:** slug policy belongs with content types (Phase 3+); nothing
+  in the shell depends on it.
+- **Calendar override UX (former open item):** the theme/language preferences
+  page establishes the pattern for persisted display preferences; a
+  calendar-system override is deliberately **not** exposed yet, because a user
+  setting that only affects empty pages would be a dead control.

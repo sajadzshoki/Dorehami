@@ -1,0 +1,216 @@
+/* ==========================================================================
+   Dorehami design tokens — the single source of truth.
+   Documented in docs/design/DESIGN-TOKENS.md; verified by scripts/token-check.mjs.
+   Never hardcode a hex value in a component: use the semantic tokens below.
+   ========================================================================== */
+
+:root {
+  /* ---- primitive palette -------------------------------------------------- */
+  --palette-coral-50: #fdf1ec;
+  --palette-coral-100: #fadfd3;
+  --palette-coral-300: #f2a98d;
+  --palette-coral-500: #e56c43;
+  --palette-coral-600: #c8542e;
+  --palette-coral-700: #a8451f;
+  --palette-green-50: #eef2ef;
+  --palette-green-100: #dce5df;
+  --palette-green-400: #7e9c8f;
+  --palette-green-700: #2f4a40;
+  --palette-green-800: #253d35;
+  --palette-green-900: #1a2c26;
+  --palette-sand-50: #fbf9f4;
+  --palette-sand-100: #f7f4ed;
+  --palette-sand-200: #ede8dc;
+  --palette-sand-300: #dcd5c6;
+  /* Sand 400 is the minimum step that clears 3:1 on both light surfaces. */
+  --palette-sand-400: #8e8069;
+  --palette-ink-600: #5a625c;
+  --palette-ink-700: #3d443e;
+  --palette-ink-900: #252925;
+  --palette-ink-950: #141917;
+  --palette-white: #ffffff;
+
+  /* ---- typography -------------------------------------------------------- */
+  --font-sans: 'Inter Variable', 'Vazirmatn Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-display: 2.75rem;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.4;
+  --leading-normal: 1.65;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.012em;
+  --tracking-wide: 0.04em;
+
+  /* ---- spacing (4px scale) ---------------------------------------------- */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-1: 0.125rem;
+  --space-2: 0.25rem;
+  --space-3: 0.5rem;
+  --space-4: 0.75rem;
+  --space-5: 0.875rem;
+  --space-6: 1rem;
+  --space-7: 1.25rem;
+  --space-8: 1.5rem;
+  --space-9: 2rem;
+  --space-10: 2.5rem;
+  --space-11: 3rem;
+  --space-12: 4rem;
+  --space-13: 5rem;
+  --space-14: 6rem;
+
+  /* ---- radius ----------------------------------------------------------- */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* ---- motion ----------------------------------------------------------- */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---- layout ----------------------------------------------------------- */
+  --layout-max: 1200px;
+  --layout-gutter: clamp(1rem, 4vw, 2.5rem);
+  --layout-header: 64px;
+  --layout-bottom-nav: 64px;
+  --layout-measure: 68ch;
+
+  /* ======== semantic layer — light theme (default) ======================== */
+  color-scheme: light;
+
+  --surface-canvas: var(--palette-sand-100);
+  --surface-raised: var(--palette-white);
+  --surface-sunken: var(--palette-sand-200);
+  --surface-accent-soft: var(--palette-coral-50);
+  --surface-inverse: var(--palette-green-800);
+
+  --text-primary: var(--palette-ink-900);
+  --text-secondary: var(--palette-ink-700);
+  --text-muted: var(--palette-ink-600);
+  --text-inverse: var(--palette-sand-50);
+  --text-link: var(--palette-coral-700);
+  --text-on-accent: var(--palette-white);
+
+  --accent: var(--palette-coral-700);
+  --accent-hover: #803315;
+  --accent-contrast: var(--palette-white);
+  --accent-soft: var(--palette-coral-50);
+  --brand-deep: var(--palette-green-800);
+  --brand-tint: var(--palette-green-50);
+
+  --border-subtle: var(--palette-sand-200);
+  --border-strong: #8e8069; /* 3.86:1 on white, 3.51:1 on sand: input borders need 3:1 */
+  --border-inverse: var(--palette-green-700);
+
+  --focus-ring: var(--palette-green-800);
+  --focus-ring-contrast: var(--palette-sand-50);
+
+  --success: #2f6b4f;
+  --success-soft: #e7f2ec;
+  --warning: #8a5a00;
+  --warning-soft: #fbf1dc;
+  --danger: #a3342b;
+  --danger-soft: #fbeae8;
+  --info: #2a5b7a;
+  --info-soft: #e8f1f6;
+
+  --shadow-color: 37 41 37;
+  --shadow-1: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 1px 3px rgb(var(--shadow-color) / 0.08);
+  --shadow-2: 0 4px 8px rgb(var(--shadow-color) / 0.06), 0 8px 24px rgb(var(--shadow-color) / 0.1);
+  --shadow-3: 0 12px 24px rgb(var(--shadow-color) / 0.12), 0 24px 48px rgb(var(--shadow-color) / 0.16);
+
+  --skeleton-from: rgb(var(--shadow-color) / 0.07);
+  --skeleton-to: rgb(var(--shadow-color) / 0.12);
+  --overlay: rgb(20 25 23 / 0.42);
+}
+
+/* ======== semantic layer — dark theme ==================================== */
+/* `@nuxtjs/color-mode` writes `.dark` on <html>; the attribute is mirrored for
+   consumers that prefer attribute selectors (and for print/exports). */
+.dark,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface-canvas: var(--palette-ink-950);
+  --surface-raised: #1f2a25;
+  --surface-sunken: var(--palette-green-900);
+  --surface-accent-soft: #2f2622;
+  --surface-inverse: var(--palette-sand-50);
+
+  --text-primary: #f2f1ec;
+  --text-secondary: #c9cfc9;
+  --text-muted: #a3ada6;
+  --text-inverse: var(--palette-ink-900);
+  --text-link: var(--palette-coral-300);
+  --text-on-accent: #1a1310;
+
+  --accent: var(--palette-coral-500);
+  --accent-hover: var(--palette-coral-300);
+  --accent-contrast: #1a1310;
+  --accent-soft: #2f2622;
+  --brand-deep: var(--palette-green-100);
+  --brand-tint: #22332c;
+
+  --border-subtle: var(--palette-green-700);
+  --border-strong: var(--palette-green-400);
+  --border-inverse: var(--palette-sand-300);
+
+  --focus-ring: var(--palette-coral-300);
+  --focus-ring-contrast: var(--palette-ink-950);
+
+  --success: #8fd3b0;
+  --success-soft: #1e3229;
+  --warning: #f0c27b;
+  --warning-soft: #33281a;
+  --danger: #f0a19a;
+  --danger-soft: #37211f;
+  --info: #9cc6de;
+  --info-soft: #1b2c35;
+
+  --shadow-color: 0 0 0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.32);
+  --shadow-2: 0 4px 10px rgb(0 0 0 / 0.42), 0 10px 28px rgb(0 0 0 / 0.4);
+  --shadow-3: 0 14px 32px rgb(0 0 0 / 0.5), 0 28px 56px rgb(0 0 0 / 0.45);
+
+  --skeleton-from: rgb(255 255 255 / 0.06);
+  --skeleton-to: rgb(255 255 255 / 0.11);
+  --overlay: rgb(0 0 0 / 0.6);
+}
+
+/* Persian copy needs slightly more room for the Arabic script's ascenders and
+   descenders; the type scale itself is unchanged. */
+[lang='fa'] {
+  --leading-normal: 1.75;
+  --leading-snug: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 1ms;
+    --duration-base: 1ms;
+    --duration-slow: 1ms;
+  }
+}

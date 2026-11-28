@@ -37,7 +37,7 @@ Initial color palette (provisional brand tokens):
 | `surface.background` (warm) | `#F7F4ED` | Light-theme app background. |
 | `text.primary` | `#252925` | Primary text on light surfaces. |
 
-Dark-theme counterparts are **not yet defined** (Open D-12): they must be derived and contrast-checked (WCAG 2.2 AA) in Phase 2, not invented here. Typography is also open (D-12): a Persian-capable font with Latin support must be selected and licensed in Phase 2 (self-hosted for performance/privacy, Provisional).
+**Resolved in Phase 2 (D-12).** Dark-theme counterparts now exist and are contrast-checked: the semantic layer, both themes, and the tested pairs are in [DESIGN-TOKENS](../design/DESIGN-TOKENS.md) §2 and enforced by `pnpm tokens:check`. Typography is **Vazirmatn Variable** for Persian and **Inter Variable** for Latin, both SIL OFL 1.1 and self-hosted under `app/assets/fonts/` (no third-party font host). Two provisional values changed for accessibility, not for taste: the light-theme primary action is coral 700 `#A8451F` (coral 600 measured 4.41:1 against white, below AA) and the light-theme input border is `#8E8069` (needed for the 3:1 non-text threshold).
 
 ## 5. Configurable identity (Confirmed requirement — ADR-0019)
 

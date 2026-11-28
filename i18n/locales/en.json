@@ -1,0 +1,370 @@
+{
+  "meta": {
+    "home": {
+      "title": "Dorehami — discover together",
+      "description": "Find events near you, meet people who share your interests, and turn a plan into a get-together."
+    },
+    "discover": {
+      "title": "Discover events — Dorehami",
+      "description": "Search and filter events by city, category, time, and format."
+    },
+    "calendar": {
+      "title": "Calendar — Dorehami",
+      "description": "See the month at a glance; Gregorian here, Jalali in Persian."
+    },
+    "communities": {
+      "title": "Communities — Dorehami",
+      "description": "Groups of people gathered around something they care about."
+    },
+    "about": {
+      "title": "About Dorehami",
+      "description": "What Dorehami is and who it is for."
+    },
+    "help": {
+      "title": "Help — Dorehami",
+      "description": "Answers to common questions about finding and hosting get-togethers."
+    },
+    "design": {
+      "title": "Design system — Dorehami",
+      "description": "The living guide to Dorehami's colour, type, and interface components."
+    },
+    "app": {
+      "title": "My Dorehami — Dorehami",
+      "description": "Signed-in preview: overview and display preferences."
+    },
+    "offline": {
+      "title": "Connection lost — Dorehami"
+    }
+  },
+  "nav": {
+    "label": "Main navigation",
+    "discover": "Discover",
+    "calendar": "Calendar",
+    "communities": "Communities",
+    "about": "About",
+    "help": "Help",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "skipToContent": "Skip to main content",
+    "home": "Home"
+  },
+  "footer": {
+    "explore": "Explore",
+    "product": "Dorehami",
+    "design": "Design system",
+    "rights": "Dorehami — built for being together.",
+    "note": "This build covers the technical foundation and design system: there are no events to show yet."
+  },
+  "common": {
+    "search": "Search",
+    "searchPlaceholder": "Event name, city, or interest…",
+    "clear": "Clear",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match system",
+    "language": "Language",
+    "persian": "فارسی",
+    "english": "English",
+    "switchLanguage": "Switch language to {language}",
+    "switchTheme": "Change theme (currently {theme})",
+    "optional": "optional",
+    "required": "required",
+    "all": "All",
+    "more": "More"
+  },
+  "a11y": {
+    "mainContent": "Main content",
+    "breadcrumb": "Breadcrumb",
+    "pagination": "Pagination",
+    "currentPage": "Current page",
+    "loadingRegion": "Loading content",
+    "notification": "Notification",
+    "errorSummary": "Errors",
+    "externalLink": "Opens in a new tab"
+  },
+  "home": {
+    "eyebrow": "Dorehami",
+    "title": "Discover together.",
+    "lead": "Find the events you actually care about, see who is going, and save your spot without the runaround.",
+    "primaryCta": "Browse events",
+    "secondaryCta": "This month's calendar",
+    "heroNote": "Browsing is open to everyone; signing up needs an account.",
+    "pillarsTitle": "Three things that make Dorehami easy",
+    "pillars": {
+      "discover": {
+        "title": "Easy to find",
+        "body": "Filter by city, category, time, and format. What you get back is what you asked for."
+      },
+      "people": {
+        "title": "You know who is coming",
+        "body": "Before you sign up you can see who is going and who is hosting."
+      },
+      "trust": {
+        "title": "No surprises",
+        "body": "Capacity, cancellations, and reschedules are stated plainly — no fine print, no silent changes."
+      }
+    },
+    "stepsTitle": "From browsing to being there, in three steps",
+    "steps": {
+      "one": {
+        "title": "Browse",
+        "body": "See events by interest and city."
+      },
+      "two": {
+        "title": "Choose",
+        "body": "Check the details, the capacity, and the people."
+      },
+      "three": {
+        "title": "Show up",
+        "body": "Register and keep it in your calendar."
+      }
+    },
+    "liveTitle": "What is on right now?",
+    "liveBody": "The event list is intentionally empty in this build; the first get-togethers appear when the next phase ships.",
+    "liveCta": "Go to Discover"
+  },
+  "discover": {
+    "title": "Find something for tonight",
+    "lead": "Change a filter and the results follow immediately.",
+    "filters": "Filters",
+    "city": "City",
+    "category": "Category",
+    "when": "When",
+    "format": "Format",
+    "anyCity": "Any city",
+    "anyCategory": "Any category",
+    "anyTime": "Any time",
+    "anyFormat": "Any format",
+    "thisWeek": "This week",
+    "thisMonth": "This month",
+    "inPerson": "In person",
+    "online": "Online",
+    "results": "{count} results",
+    "resultsOne": "1 result",
+    "emptyTitle": "No events yet",
+    "emptyBody": "The filters are ready. As soon as the first events are published they show up right here.",
+    "emptyReset": "Clear filters",
+    "loadingTitle": "Fetching events"
+  },
+  "calendar": {
+    "title": "Month calendar",
+    "lead": "You can page through months already; events will land on this grid once they exist.",
+    "previous": "Previous month",
+    "next": "Next month",
+    "today": "Today",
+    "monthLabel": "{month} {year}",
+    "weekdays": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "noEvents": "No events this month",
+    "noEventsHint": "Try the Discover filters, or page to another month."
+  },
+  "communities": {
+    "title": "Communities",
+    "lead": "Groups people have built around an interest, each with its own events.",
+    "emptyTitle": "No communities yet",
+    "emptyBody": "Creating a community opens in a later phase. Until then, you can browse events.",
+    "cta": "Browse events"
+  },
+  "about": {
+    "title": "What Dorehami is for",
+    "lead": "One straightforward place to find real events and the people who gather around a shared interest.",
+    "whyTitle": "Why Dorehami",
+    "whyBody": "Most of the time, finding a good get-together is harder than attending it. Dorehami does that one job: show what is happening, who is coming, and how to save a spot — clearly, in Persian and English.",
+    "principlesTitle": "How we work",
+    "principles": {
+      "honest": {
+        "title": "Plainly stated",
+        "body": "Capacity, cancellations, and changes are announced, not buried."
+      },
+      "native": {
+        "title": "In your own words",
+        "body": "Persian and English copy are written separately, never machine-translated."
+      },
+      "private": {
+        "title": "Less data, more respect",
+        "body": "Phone numbers and personal details are never handed to organizers."
+      }
+    },
+    "scopeTitle": "What this build is not",
+    "scopeBody": "This build is the technical foundation and design system. Accounts, events, and communities arrive in later phases; there is no content data in this build."
+  },
+  "help": {
+    "title": "Help",
+    "lead": "Short answers to the questions you might have right now.",
+    "faq": {
+      "account": {
+        "q": "Do I need an account to browse?",
+        "a": "No. Browsing events is open. Registering will need an account, which arrives in a later phase."
+      },
+      "when": {
+        "q": "Why do I see no events?",
+        "a": "This build covers the technical foundation and design system; nothing has been published yet. The filters and pages fill up with the first real content."
+      },
+      "privacy": {
+        "q": "Will the organizer see my phone number?",
+        "a": "No. Organizers see an attendee list without personal details."
+      },
+      "language": {
+        "q": "Is the calendar Gregorian or Jalali?",
+        "a": "It follows the page language: Persian shows Jalali dates, English shows Gregorian."
+      },
+      "contact": {
+        "q": "How do I report something?",
+        "a": "Reporting events and people, along with support, ships with a later phase."
+      }
+    },
+    "stillNeedHelp": "Did not find your answer?",
+    "stillNeedHelpBody": "Support channels are announced with the first public release."
+  },
+  "design": {
+    "title": "The Dorehami design system",
+    "lead": "Every component comes from central tokens: colour, type, spacing, radius, and motion. This page is the living guide.",
+    "colorsTitle": "Colour",
+    "colorsLead": "A colour means the same thing in both themes; only its value changes.",
+    "typeTitle": "Typography",
+    "typeLead": "Vazirmatn for Persian, Inter for Latin — both variable and hosted on this domain.",
+    "spacingTitle": "Spacing and radius",
+    "buttonsTitle": "Buttons",
+    "inputsTitle": "Inputs",
+    "selectionTitle": "Selection",
+    "feedbackTitle": "Feedback",
+    "statesTitle": "States",
+    "navigationTitle": "Navigation"
+  },
+  "ui": {
+    "button": {
+      "primary": "Primary button",
+      "secondary": "Secondary button",
+      "ghost": "Ghost button",
+      "danger": "Danger button",
+      "loading": "Saving"
+    },
+    "input": {
+      "label": "Display name",
+      "placeholder": "e.g. Sara",
+      "hint": "This is the name other people will see.",
+      "errorLabel": "Email",
+      "errorPlaceholder": "name{'@'}example.com",
+      "error": "Enter a complete email address."
+    },
+    "select": {
+      "label": "City",
+      "placeholder": "Choose a city"
+    },
+    "dialog": {
+      "title": "New get-together",
+      "body": "Creating a get-together opens in a later phase. This dialog demonstrates the behaviour: focus stays inside and Escape closes it.",
+      "trigger": "Open dialog",
+      "close": "Close"
+    },
+    "dropdown": {
+      "label": "More actions",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "delete": "Delete"
+    },
+    "tabs": {
+      "label": "Example sections",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "saved": "Saved",
+      "upcomingBody": "Upcoming events are listed here.",
+      "pastBody": "Events that have finished stay here.",
+      "savedBody": "The things you kept are collected here."
+    },
+    "badge": {
+      "new": "New",
+      "soon": "Soon",
+      "full": "Full",
+      "online": "Online",
+      "inPerson": "In person"
+    },
+    "avatar": {
+      "label": "User image",
+      "fallback": "No image"
+    },
+    "skeleton": {
+      "label": "Loading"
+    },
+    "alert": {
+      "infoTitle": "One note",
+      "infoBody": "This notice is informational and can be dismissed.",
+      "successTitle": "Saved",
+      "successBody": "Display settings are up to date.",
+      "warningTitle": "Filling up",
+      "warningBody": "Two spots left — register soon if you want one.",
+      "errorTitle": "Something broke",
+      "errorBody": "The connection failed. Try again."
+    },
+    "toast": {
+      "show": "Show notification",
+      "saved": "Changes saved",
+      "copied": "Copied to clipboard"
+    },
+    "empty": {
+      "title": "Nothing here yet",
+      "body": "When there is content, it shows up right here.",
+      "action": "Go to Discover"
+    },
+    "error": {
+      "title": "This page did not load",
+      "body": "Something went wrong on our side. Give it another try.",
+      "retry": "Try again",
+      "notFoundTitle": "Page not found",
+      "notFoundBody": "The link changed, or never existed.",
+      "home": "Go home"
+    },
+    "loading": {
+      "title": "Getting things ready",
+      "body": "One moment — content is on its way."
+    }
+  },
+  "app": {
+    "preview": "Preview",
+    "previewNote": "This is the signed-in shell. Sign-in and accounts arrive in a later phase; nothing is read or stored.",
+    "shellLabel": "Account navigation",
+    "overview": "Overview",
+    "preferences": "Display preferences",
+    "backToSite": "Back to the site",
+    "overviewTitle": "How is your day shaping up?",
+    "overviewLead": "Once accounts are live, this area shows your upcoming events and invitations.",
+    "emptyUpcoming": "Nothing coming up",
+    "emptyUpcomingBody": "When you register for a get-together, it appears here.",
+    "exploreCta": "Find events",
+    "prefsTitle": "Display preferences",
+    "prefsLead": "These settings work right now and are stored in this browser.",
+    "languageLabel": "Interface language",
+    "languageHint": "Changing the language takes this same page to the other locale.",
+    "themeLabel": "Theme",
+    "themeHint": "Light is the default; your choice stays in this browser."
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "error": {
+    "status": "Status {status}",
+    "generic": "An unexpected error occurred."
+  },
+  "datetime": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday"
+  }
+}

@@ -15,6 +15,15 @@ export default withNuxt(
     rules: { 'no-console': 'off' },
   },
   {
+    // Component props that are genuinely optional must be declared with an
+    // `undefined` default, but `exactOptionalPropertyTypes` (required for the
+    // strict typecheck) makes Vue's `withDefaults` reject that. The runtime
+    // behaviour is correct either way, so the rule is off here by policy rather
+    // than by sprinkling disables through every component.
+    files: ['app/components/**/*.vue'],
+    rules: { 'vue/require-default-prop': 'off' },
+  },
+  {
     // Plain JS tooling is not part of the typed TypeScript program.
     files: ['**/*.mjs', '**/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },

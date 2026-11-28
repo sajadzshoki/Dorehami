@@ -63,7 +63,7 @@ Status after Phase 1 (2026-11-28). Each item carries exactly one classification:
 7. **Image reproducibility & start** — **Verified & passing for the artifact; blocked for the kernel-namespace start.** *(Re-assessed after Phase 1 follow-up.)* Two independent executions of the Dockerfile's stages produced **byte-identical OCI manifests**: `sha256:749f1494cfbae9fadeb7f8887f809448944bed387a6d4518d14a836cacb69c82` (evidence: `pnpm image:build` twice + `pnpm image:verify --compare`; builder `scripts/image-build.mjs`, verifier `scripts/image-verify.mjs`). `pnpm image:verify` runs 15 checks and all pass: manifest/config/layer digests match bytes, `User=10001:10001`, no ESLint/Vitest/Prettier/drizzle-kit/tsx/vue-tsc in the layer, no development TypeScript sources, `.output` present, `db/migrations` + `scripts/db-migrate.mjs` present, no credential-shaped content in any text file, migrations applied from the extracted layer against a real PostgreSQL 18.6, and the image's own `CMD` serving `/api/health` **200** and `/api/ready` **200**. **Still blocked:** the kernel-namespace start (`docker run`) and therefore a registry digest, because this host has no Docker daemon (`docker`/`podman` absent, no `/var/run/docker.sock`), no capabilities for a nested runtime (`unshare -Ur` → `CapEff=0`), and no reachable registry (`registry-1.docker.io` → connect failure). The CI workflow remains uncommittable with the current token (no `workflows` permission). Required action: run `docker build`/`docker run` on a Docker-capable runner and record the registry digest; the artifact digest above is reproducible but is **not** a registry digest.
 8. **Migrations controlled** — **Verified & passing**. Apply-from-empty and apply-over-previous succeed; an induced mid-migration failure exits 1, rolls back all DDL, records nothing, leaves the prior schema readable, and a fixed retry applies exactly once; a repeat run is a no-op. The documented recovery procedure exists (`MIGRATIONS.md`); the backup-restore branch of it is Phase 9 work.
 9. **Repeatable workflows** — **Verified & passing**. `pnpm test:all` was run repeatedly (30 tests each time) and each run creates and destroys its own PostgreSQL cluster/database (tests never touch a persistent developer database). Unit and integration suites both pass twice in a row.
-10. **Compose foundations** — **Verified & passing for definition validity; blocked for execution.** *(Re-assessed after Phase 1 follow-up.)* `pnpm compose:check` runs 26 structural/semantic checks: both files parse and merge with the intended precedence, PostgreSQL and MinIO keep named volumes and health checks, secrets are required from the environment (`:?`) with no defaults, infrastructure ports bind `127.0.0.1` only, both files share the `dorehami` project name, and the production overlay pins the app image by digest, runs migrations as a one-shot `restart: no` service on the **same** image, sets `read_only`, `cap_drop: ALL`, `no-new-privileges`, a `service_healthy` dependency and an `/api/ready` health check. With `--schema` both files also validate against the official Compose Specification JSON Schema (draft 2020-12, 2 extra checks) — **28/28 pass**. **Still blocked:** `docker compose up/down`, network behaviour, and named-volume persistence across recreation — they need a Docker daemon, which this host does not have. Two real defects were found and fixed while doing this: `compose.prod.yaml` used `!reset` (invalid YAML, and impossible with a merge key) and neither file defined a network, so the app could not resolve `postgres`.
+10. **Compose foundations** — **Verified & passing for definition validity; blocked for execution.** *(Re-assessed after Phase 1 follow-up.)* `pnpm compose:check` runs 26 structural/semantic checks: both files parse and merge with the intended precedence, PostgreSQL and MinIO keep named volumes and health checks, secrets are required from the environment (`:?`) with no defaults, infrastructure ports bind `127.0.0.1` only, both files share the `dorehami` project name, and the production overlay pins the app image by digest, runs migrations as a one-shot `restart: no` service on the **same** image, sets `read_only`, `cap_drop: ALL`, `no-new-privileges`, a `service_healthy` dependency and an `/api/ready` health check. With `--schema` both files also validate against the official Compose Specification JSON Schema (draft 2020-12) — 28/28 pass. **Still blocked:** `docker compose up/down`, network behaviour, and named-volume persistence across recreation — they need a Docker daemon, which this host does not have. Two real defects were found and fixed while doing this: `compose.prod.yaml` used `!reset` (invalid YAML, and impossible with a merge key) and neither file defined a network, so the app could not resolve `postgres`.
 11. **Deployment parity** — **Verified & passing at artifact level; blocked for a real stack.** *(Re-assessed after Phase 1 follow-up.)* `pnpm deploy:drill` executed the documented sequence end to end without a daemon: build v1 → publish by digest into a content-addressed local registry → migrate with the image's own runner → start the image's `CMD` against a real PostgreSQL 18.6 → `/api/health` and `/api/ready` both 200 → build and deploy v2 (distinct digest) → migrate again, idempotently (`appliedBefore=1`, `appliedNow=1`) → **roll back to v1's known-good digest** → health/readiness 200 again, still `User=10001:10001` → assert that migration bookkeeping and application data survived (`drizzle.__drizzle_migrations` = 1, `app_meta.schema_baseline` = `phase-1-foundation`). 16/16 checks pass. **Still blocked:** the same parity on a real Compose stack (image pull, container recreation, volume persistence) — requires a Docker daemon and a registry; see AC-P1 7 and 10.
 12. **Scope discipline** — **Verified & passing**. The Phase 1 diff contains no auth, profiles, events, communities, posts, messaging, notifications, organizer/admin features, product screens or product-domain tables; the only route is a framework placeholder, and the only migration creates `app_meta`.
 13. **Docs match reality** — **Verified & passing**. Setup/ops docs, the version matrix (ADR-0001/0003), the E-1 outcome (ADR-0018 + `IMAGE-WORKFLOW.md`, including what was *not* verified) and this status reflect what was executed.
@@ -79,3 +79,65 @@ the exact commands a Docker-capable host must run are listed in
 
 ## Critical journeys (must all pass as e2e, both locales where applicable)
 J1 register · J2 OTP signup + onboarding · J3 join + post · J4 organizer create recurring event + cancel one occurrence · J5 DM within rules · J6 admin review + moderation (USER-FLOWS).
+
+
+## Phase 2 design-system acceptance (AC-P2) — evidence
+
+Status after Phase 2 (2026-11-28). Every item names the command that proves it;
+all were executed on the production build from this commit.
+
+1. **Central tokens** — **Verified & passing.** `app/assets/css/tokens.css` holds
+   primitive + semantic layers for both themes and is the only source of colour,
+   type, spacing, radius, shadow and motion; Tailwind consumes it via
+   `@theme inline`. `pnpm tokens:check` (12 checks) asserts that every required
+   token resolves in **both** themes, that 18 documented pairs meet WCAG 2.2 AA
+   (4.5:1 text, 3:1 non-text), and that `app/config/brand.ts` still matches the CSS
+   tokens it mirrors.
+2. **Persian typography** — **Verified & passing.** Vazirmatn Variable (fa) and
+   Inter Variable (la), SIL OFL 1.1, self-hosted in `app/assets/fonts/` with
+   `unicode-range` splits — no third-party font host. `[lang='fa']` loosens
+   leading for the Arabic script.
+3. **Persian RTL + English LTR** — **Verified & passing.** Both shells render
+   `dir="rtl"`/`dir="ltr"` in the **server HTML** (no flip flash); layouts use
+   logical properties only; calendar arrows and tab arrow-key direction flip with
+   the locale. `pnpm ui:check`: 18 page-render assertions across the 9 routes ×
+   2 locales.
+4. **Locale-prefixed routes + switching** — **Verified & passing.** Every route
+   exists under `/fa` and `/en`; `/` 302s to the negotiated locale; each page
+   carries `hreflang` alternates; the switcher is real links to the equivalent
+   page (`pnpm ui:check`, 20 checks).
+5. **Light + dark from the same tokens** — **Verified & passing.** Light is the
+   default; `@nuxtjs/color-mode` persists light/dark/system with no transition
+   flash; both themes are token-only overrides. Contrast is machine-checked for
+   both (item 1) and the guide renders every component in the active theme.
+6. **Component library** — **Verified & passing.** Buttons, inputs, selects,
+   dialogs, dropdowns, tabs, badges, avatars, skeletons, alerts, toasts, empty
+   states and error states exist as reusable components with loading, disabled,
+   error and focus states; `app/pages/design.vue` demos all of them with working
+   behaviour. No component is a mock-up.
+7. **Responsive public layout + authenticated shell** — **Verified & passing.**
+   Public shell: sticky header, desktop nav, mobile disclosure menu, mobile bottom
+   tab bar (mutually exclusive with the header nav), responsive footer. App shell:
+   sidebar ≥ `lg`, bottom tabs below, compact top bar. Layout is fluid
+   (`clamp` gutters, `max-inline-size` container) with documented breakpoints.
+8. **Accessibility basics** — **Verified & passing.** One `h1` per page, semantic
+   landmarks, skip link, global consistent `:focus-visible`, keyboard-complete
+   menu-button/tabs/dialog/native select/`<details>`, `aria-current` on active
+   navigation, labelled controls, `role="status"`/`role="alert"` for messages,
+   reduced-motion support. Checked by `pnpm ui:check` (markup assertions), not by
+   a manual read-through. A full axe/WCAG audit on critical journeys remains
+   AC-PLAT 21 (Phase 8).
+9. **No dead buttons, fake navigation or placeholder links** — **Verified &
+   passing.** Every `href` resolves to a real route or the skip link; the only
+   interactive elements without a destination are real controls (theme cycle,
+   filter reset, dialog, menu, tabs) that act on state. `pnpm ui:check` fails on
+   `href="#"`/`javascript:` and on locale-unprefixed internal links.
+10. **Production build** — **Verified & passing.** `pnpm build` completes;
+    `pnpm check` (lint, strict typecheck, 36 unit tests, token check, config check,
+    secret scan, build) is green; `pnpm test:integration` passes 13/13 against a
+    throwaway PostgreSQL; `pnpm ui:check` 44/44 against the built server.
+11. **Scope discipline** — **Verified & passing.** No authentication, sessions,
+    profiles, events, communities, messaging, notifications, API business logic or
+    product-domain tables. The only interactive data is display preference
+    (locale cookie, theme storage) and client-side filter state. `/app` is labelled
+    as a shell preview in visible copy and marked `noindex`.

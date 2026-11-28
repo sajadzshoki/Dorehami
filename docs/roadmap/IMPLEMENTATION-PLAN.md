@@ -34,6 +34,15 @@ D-01 approved as Option C (ADR-0018), Phase 0.1 audit approved as documentation 
 - **Tests:** i18n routing + `dir` correctness, calendar conversion unit tests (incl. leap years), axe-style a11y checks on shells, visual regression optional.
 - **Acceptance:** both locales render shells correctly RTL/LTR; hardcoded-brand lint rule active (ADR-0019).
 - **Docs:** BRAND (font/dark tokens final), I18N-AND-DATE outcomes, D-12/D-08 closure.
+- **Outcome (implemented):** token system with both themes (contrast-checked by
+  `pnpm tokens:check`), Vazirmatn + Inter self-hosted, `prefix` locale strategy
+  with server-rendered `lang`/`dir`, Jalali (fa) / Gregorian (en) month grid with
+  tested boundaries, public + authenticated shells, 15-component library and
+  loading/error boundaries. 44 server-rendered UI assertions in `pnpm ui:check`.
+  The "hardcoded-brand lint rule" promised in ADR-0019 is implemented as
+  `pnpm tokens:check` (it fails the build if a component embeds the product name
+  or if brand config drifts from the CSS tokens). D-12 is closed; D-08 stays
+  open by design (it belongs to content types, Phase 3+).
 
 ## Phase 3 — Authentication, profiles, onboarding
 - **Prereqs:** Phase 2 shells; Kavenegar account/API access (external dependency — if unavailable, mock-only dev continues but launch gate stays closed).
