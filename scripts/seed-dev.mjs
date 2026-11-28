@@ -25,6 +25,7 @@ if (!connectionString) {
 const ORGANIZER_PHONE = '+989120000001'
 const ORGANIZER_NAME = 'دورهمی‌های محله'
 const ORGANIZER_SLUG = 'mahalleh'
+const COMMUNITY_SLUG = 'mahalleh-community'
 
 const CITIES = {
   tehran: '22222222-0000-4000-8000-000000000001',
@@ -245,6 +246,49 @@ try {
     )
 
     console.log(`seeded ${event.slug}`)
+  }
+
+  let community = await client.query('select id from communities where slug = $1', [COMMUNITY_SLUG])
+  if (community.rowCount === 0) {
+    const communityId = randomUUID()
+    await client.query(
+      `insert into communities
+         (id, founder_id, name, description, city_id, join_policy, publication_status, slug,
+          search_text, published_at, created_at, updated_at)
+       values ($1, $2, $3, $4, $5, 'open', 'published', $6, $7, now(), now(), now())`,
+      [
+        communityId,
+        userId,
+        'دورهمی محله',
+        'جامعه‌ای برای آدم‌های محله که دور هم جمع می‌شوند، رویداد می‌سازند و دربارهٔ محله حرف می‌زنند.',
+        CITIES.tehran,
+        COMMUNITY_SLUG,
+        'دورهمی محله جامعه‌ای برای آدم‌های محله که دور هم جمع می‌شوند رویداد می‌سازند و دربارهٔ محله حرف می‌زنند',
+      ],
+    )
+    await client.query('insert into community_categories (community_id, category_id) values ($1, $2)', [
+      communityId,
+      CATEGORIES.culture,
+    ])
+    await client.query(
+      `insert into community_memberships (community_id, user_id, role, status, joined_at, created_at, updated_at)
+       values ($1, $2, 'manager', 'active', now(), now(), now())`,
+      [communityId, userId],
+    )
+    await client.query(
+      `insert into community_posts (community_id, author_id, body, status, created_at, updated_at)
+       values ($1, $2, $3, 'published', now(), now())`,
+      [
+        communityId,
+        userId,
+        'به جامعهٔ محله خوش آمدید. اولین رویداد این هفته روی بام برگزار می‌شود؛ اگر دوستی دارید که تازه است، با خودتان بیاورید.',
+      ],
+    )
+    await client.query(`update events set community_id = $1, updated_at = now() where slug = 'rooftop-tea'`, [
+      communityId,
+    ])
+    console.log(`seeded community ${COMMUNITY_SLUG}`)
+    community = { rowCount: 1 }
   }
 
   await client.query('commit')

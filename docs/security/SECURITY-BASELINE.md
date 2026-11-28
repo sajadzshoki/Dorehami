@@ -63,3 +63,21 @@ hardening pass starts from facts instead of assumptions.
 | §4 suspension semantics | Suspension revokes every session in the same transaction as the status change; login and OTP verification refuse a suspended account; public profiles of suspended accounts answer `404`. | `profile.ts`; `auth-otp.test.ts`, `auth-profile.test.ts` |
 | §5 authorization, BOLA | No route accepts a user id; every `/me` route derives it from the session. Cross-user tests cover profile edit payloads (unknown-field `400`), profile reads (visibility → `404`), session listing and cross-account session revocation. | `auth-profile.test.ts` |
 | §8 logging / audit | Structured logs carry event names and non-sensitive identifiers only — never codes, tokens, passwords, provider secrets or full phone numbers; provider failures log a provider code, not the response body. Audit rows exist for login, logout, logout-all, password set/change, session revoke, onboarding and deletion request, with actor, action, target and minimal metadata. | `otp.ts`, `kavenegar.ts`, `server/services/audit.ts`; audit assertions in `auth-profile.test.ts` |
+
+## Phase 5 additions — community, messaging and media controls
+
+- **Membership-derived authorization.** Manager/member rights come from the
+  current `community_memberships` row on every request. A manager has no event
+  rights; only the event organizer can set `events.community_id`.
+- **Privacy-first negatives.** Non-participants get `404` (not `403`) for
+  conversations, posts and media they must not confirm. A block produces a generic
+  `403 interaction_blocked`; it is never disclosed to the blocked party.
+- **Uploads.** Multipart only, 5 MB default, magic-byte allow-list (JPEG/PNG/WebP),
+  SVG/HTML rejected, server-generated object keys, private bucket, signed URL TTL
+  ≤900 s, byte proxy re-checks visibility, upload rate limit 20/hour.
+- **Abuse.** DM initiation requires shared context; sends are limited to 60/min;
+  reports to 10/day and deduplicated. Report details and DM bodies never enter
+  notifications or audit metadata.
+- **Configuration.** Production requires `MEDIA_DRIVER=minio` plus endpoint and
+  credentials; the memory adapter is rejected at boot (`config.test.ts`,
+  `scripts/config-check.ts`).

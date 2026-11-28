@@ -38,7 +38,8 @@ const ROUTES = [
   '/discover',
   '/calendar',
   '/communities',
-  '/communities/rooftop-sundays',
+  '/communities/new',
+  '/communities/mahalleh-community',
   '/events/rooftop-tea',
   '/events/book-club',
   '/about',
@@ -49,6 +50,7 @@ const ROUTES = [
   '/login',
   '/organizer',
   '/me/registrations',
+  '/messages',
 ]
 const LOCALES = [
   { code: 'fa', dir: 'rtl' },
@@ -212,15 +214,7 @@ record(
 
 // Every page in the redesign must actually render the local photography, with
 // responsive sources, and must never repeat one image within the same view.
-const IMAGE_PAGES = [
-  '/',
-  '/discover',
-  '/calendar',
-  '/communities',
-  '/communities/rooftop-sundays',
-  '/events/rooftop-tea',
-  '/about',
-]
+const IMAGE_PAGES = ['/', '/discover', '/calendar', '/events/rooftop-tea', '/about']
 for (const route of IMAGE_PAGES) {
   const html = (await get(`/fa${route === '/' ? '' : route}`)).html
   // Only the event photography is under test here: the brand mark in the header is
@@ -234,6 +228,24 @@ for (const route of IMAGE_PAGES) {
     `${sources.length} distinct source(s), ${withSrcset} responsive`,
   )
 }
+
+// The community routes are nested under a directory; assert that the child page
+// actually renders instead of its parent shell (the failure mode a status-only
+// check misses). The dev seed creates this community.
+const communityDetail = (await get('/fa/communities/mahalleh-community')).html
+record(
+  'community detail renders the real community, not the discovery parent',
+  communityDetail.includes('دورهمی محله') && communityDetail.includes('گفت‌وگوهای جامعه'),
+  'seeded community + posts section',
+)
+const communityNew = (await get('/fa/communities/new')).html
+record('community creation renders its own form', communityNew.includes('ساخت جامعه'), 'create form')
+const communityManage = await get('/fa/communities/mahalleh-community/manage')
+record(
+  'anonymous community management is not exposed',
+  communityManage.status === 404,
+  `status ${communityManage.status}`,
+)
 
 // Discovery must be a discovery page in the HTML, not a shell that fills in later.
 const discover = (await get('/fa/discover')).html

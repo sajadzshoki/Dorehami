@@ -12,6 +12,7 @@ const event: EventDetail = {
   city: null,
   categories: ['music'],
   organizer: { slug: 'org', displayName: 'سازمان' },
+  community: null,
   timezone: 'Asia/Tehran',
   contentLocale: 'fa',
   nextOccurrence: null,

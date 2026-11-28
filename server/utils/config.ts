@@ -56,6 +56,27 @@ const envSchema = z
     /** Session lifetimes (SECURITY-BASELINE §3). */
     SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     SESSION_ABSOLUTE_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+
+    // ---- media (Phase 5, ADR-0011) -----------------------------------------
+    /**
+     * `minio` is the production adapter; `memory` exists only so unit/integration
+     * tests and a machine without MinIO can exercise validation and authorization.
+     * Production rejects `memory` below.
+     */
+    MEDIA_DRIVER: z.enum(['minio', 'memory']).optional(),
+    MINIO_ENDPOINT: z.string().min(1).optional(),
+    MINIO_PORT: z.coerce.number().int().min(1).max(65_535).default(9000),
+    MINIO_USE_SSL: booleanish.default('false'),
+    MINIO_ACCESS_KEY: z.string().min(1).optional(),
+    MINIO_SECRET_KEY: z.string().min(1).optional(),
+    MINIO_BUCKET: z.string().min(1).max(63).default('dorehami-media'),
+    MEDIA_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(20 * 1024 * 1024)
+      .default(5 * 1024 * 1024),
+    MEDIA_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(900),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production') {
@@ -90,6 +111,18 @@ const envSchema = z
           message: 'is required when SMS_PROVIDER=kavenegar',
         })
       }
+      if ((value.MEDIA_DRIVER ?? 'minio') !== 'minio') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MEDIA_DRIVER'],
+          message: 'the memory media adapter is not allowed in production',
+        })
+      }
+      for (const key of ['MINIO_ENDPOINT', 'MINIO_ACCESS_KEY', 'MINIO_SECRET_KEY'] as const) {
+        if (!value[key]) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'is required in production' })
+        }
+      }
       if (value.SESSION_IDLE_DAYS > value.SESSION_ABSOLUTE_DAYS) {
         ctx.addIssue({
           code: 'custom',
@@ -120,6 +153,15 @@ export type AppConfig = Readonly<{
   rateLimitWindowSeconds: number
   sessionIdleDays: number
   sessionAbsoluteDays: number
+  mediaDriver: 'minio' | 'memory'
+  minioEndpoint: string | undefined
+  minioPort: number
+  minioUseSsl: boolean
+  minioAccessKey: string | undefined
+  minioSecretKey: string | undefined
+  minioBucket: string
+  mediaMaxBytes: number
+  mediaSignedUrlTtlSeconds: number
 }>
 
 export class ConfigurationError extends Error {
@@ -173,6 +215,15 @@ export function parseConfig(source: Record<string, string | undefined>): AppConf
     rateLimitWindowSeconds: parsed.RATE_LIMIT_WINDOW_SECONDS,
     sessionIdleDays: parsed.SESSION_IDLE_DAYS,
     sessionAbsoluteDays: parsed.SESSION_ABSOLUTE_DAYS,
+    mediaDriver: parsed.MEDIA_DRIVER ?? (parsed.NODE_ENV === 'production' ? 'minio' : 'memory'),
+    minioEndpoint: parsed.MINIO_ENDPOINT,
+    minioPort: parsed.MINIO_PORT,
+    minioUseSsl: parsed.MINIO_USE_SSL === 'true',
+    minioAccessKey: parsed.MINIO_ACCESS_KEY,
+    minioSecretKey: parsed.MINIO_SECRET_KEY,
+    minioBucket: parsed.MINIO_BUCKET,
+    mediaMaxBytes: parsed.MEDIA_MAX_BYTES,
+    mediaSignedUrlTtlSeconds: parsed.MEDIA_SIGNED_URL_TTL_SECONDS,
   })
 }
 

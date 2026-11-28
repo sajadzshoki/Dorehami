@@ -22,6 +22,14 @@ export const NOTIFICATION_TYPES = [
   'event.material_change',
   'occurrence.cancelled',
   'event.cancelled',
+  'community.join_request',
+  'community.membership_decided',
+  'community.role_changed',
+  'community.approved',
+  'community.rejected',
+  'post.comment',
+  'post.reaction',
+  'message.received',
 ] as const
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
 

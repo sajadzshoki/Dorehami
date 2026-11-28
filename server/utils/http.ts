@@ -179,8 +179,11 @@ export function ok<T>(data: T, meta?: Record<string, unknown>): { data: T; meta?
 
 /** Parse a JSON body and validate it, turning zod failures into field details. */
 export async function readBodyValidated<
-  Schema extends { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown } },
->(event: H3Event, schema: Schema): Promise<unknown> {
+  Schema extends {
+    safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown }
+    _output: unknown
+  },
+>(event: H3Event, schema: Schema): Promise<Schema['_output']> {
   let body: unknown
   try {
     body = await readBody(event)
@@ -195,13 +198,16 @@ export async function readBodyValidated<
     for (const issue of issues) fields[issue.path.join('.') || 'body'] = issue.message
     throw apiError(400, 'VALIDATION_FAILED', { fields })
   }
-  return parsed.data
+  return parsed.data as Schema['_output']
 }
 
 /** Same validation contract as `readBodyValidated`, for query strings. */
 export function readQueryValidated<
-  Schema extends { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown } },
->(event: H3Event, schema: Schema): unknown {
+  Schema extends {
+    safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown }
+    _output: unknown
+  },
+>(event: H3Event, schema: Schema): Schema['_output'] {
   const parsed = schema.safeParse(getQuery(event))
   if (!parsed.success) {
     const issues = (parsed.error as { issues?: { path: (string | number)[]; message: string }[] }).issues ?? []
@@ -209,7 +215,7 @@ export function readQueryValidated<
     for (const issue of issues) fields[issue.path.join('.') || 'query'] = issue.message
     throw apiError(400, 'VALIDATION_FAILED', { fields })
   }
-  return parsed.data
+  return parsed.data as Schema['_output']
 }
 
 /* ---------------------------------------------------------------- sessions */

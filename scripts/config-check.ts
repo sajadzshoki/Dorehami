@@ -21,6 +21,13 @@ const AUTH_SAMPLE = {
   SMS_PROVIDER: 'kavenegar',
   KAVENEGAR_API_KEY: 'placeholder-key',
 } as const
+// Phase 5: production media must use MinIO with credentials.
+const MEDIA_SAMPLE = {
+  MEDIA_DRIVER: 'minio',
+  MINIO_ENDPOINT: 'minio',
+  MINIO_ACCESS_KEY: 'placeholder-access-key',
+  MINIO_SECRET_KEY: 'placeholder-secret-key',
+} as const
 let cases = 0
 
 function expectOk(name: string, env: Record<string, string | undefined>): void {
@@ -57,7 +64,20 @@ expectOk('production minimal', {
   APP_BASE_URL: 'https://example.test',
   DATABASE_URL: SECRET_SAMPLE,
   ...AUTH_SAMPLE,
+  ...MEDIA_SAMPLE,
 })
+expectFailure(
+  'production memory media adapter',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
+    ...MEDIA_SAMPLE,
+    MEDIA_DRIVER: 'memory',
+  },
+  'MEDIA_DRIVER',
+)
 expectFailure(
   'production missing DATABASE_URL',
   { NODE_ENV: 'production', APP_BASE_URL: 'https://example.test' },

@@ -43,6 +43,7 @@ export interface EventSummary {
   city: CityView | null
   categories: string[]
   organizer: { slug: string; displayName: string }
+  community: { id: string; slug: string; name: string } | null
   timezone: string
   contentLocale: 'fa' | 'en'
   nextOccurrence: OccurrenceView | null

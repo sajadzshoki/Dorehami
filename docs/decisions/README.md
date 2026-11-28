@@ -14,7 +14,7 @@ Status key: **Proposed** = recommended, needs the validation stated in the ADR; 
 | [0008](ADR-0008-capacity-transactions.md) | Transactional capacity with row locking + partial unique index | Proposed |
 | [0009](ADR-0009-time-calendars.md) | UTC storage, event timezone, Jalali/Gregorian display | Proposed |
 | [0010](ADR-0010-postgresql-search.md) | PostgreSQL search for MVP | Accepted (brief), revisit triggers defined |
-| [0011](ADR-0011-minio-media.md) | MinIO private buckets + signed URLs | Proposed |
+| [0011](ADR-0011-minio-media.md) | MinIO private buckets + signed URLs | Accepted (Phase 5) |
 | [0012](ADR-0012-i18n-localized-urls.md) | fa/en with locale-prefixed URLs | Proposed |
 | [0013](ADR-0013-ssr-seo.md) | SSR for public pages; CSR-light app shell | Proposed |
 | [0014](ADR-0014-pwa.md) | Installable PWA, conservative caching | Proposed |

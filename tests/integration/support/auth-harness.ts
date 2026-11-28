@@ -66,6 +66,50 @@ import notificationsRead from '../../../server/api/v1/notifications/read.post'
 import organizerPageGet from '../../../server/api/v1/organizers/[slug].get'
 import adminReview from '../../../server/api/v1/admin/events/[id]/review.post'
 
+import communitiesList from '../../../server/api/v1/communities/index.get'
+import communitiesCreate from '../../../server/api/v1/communities/index.post'
+import communityDetail from '../../../server/api/v1/communities/by-slug/[slug].get'
+import communityEvents from '../../../server/api/v1/communities/by-slug/[slug]/events.get'
+import communityPatch from '../../../server/api/v1/communities/[id].patch'
+import communityDelete from '../../../server/api/v1/communities/[id].delete'
+import communityPublish from '../../../server/api/v1/communities/[id]/publish.post'
+import communityJoin from '../../../server/api/v1/communities/[id]/join.post'
+import communityLeave from '../../../server/api/v1/communities/[id]/leave.post'
+import communityMembers from '../../../server/api/v1/communities/[id]/members.get'
+import communityMemberDecide from '../../../server/api/v1/communities/[id]/members/decide.post'
+import communityMemberManager from '../../../server/api/v1/communities/[id]/members/[userId]/manager.post'
+import communityMemberDemote from '../../../server/api/v1/communities/[id]/members/[userId]/manager.delete'
+import communityTransfer from '../../../server/api/v1/communities/[id]/transfer.post'
+import communityPostsList from '../../../server/api/v1/communities/[id]/posts/index.get'
+import communityPostsCreate from '../../../server/api/v1/communities/[id]/posts/index.post'
+import postDetail from '../../../server/api/v1/posts/[id].get'
+import postPatch from '../../../server/api/v1/posts/[id].patch'
+import postDelete from '../../../server/api/v1/posts/[id].delete'
+import postComments from '../../../server/api/v1/posts/[id]/comments.post'
+import postReaction from '../../../server/api/v1/posts/[id]/reactions.post'
+import postModerate from '../../../server/api/v1/posts/[id]/moderate.post'
+import commentPatch from '../../../server/api/v1/comments/[id].patch'
+import commentDelete from '../../../server/api/v1/comments/[id].delete'
+import commentReaction from '../../../server/api/v1/comments/[id]/reactions.post'
+import commentModerate from '../../../server/api/v1/comments/[id]/moderate.post'
+import reportCreate from '../../../server/api/v1/reports/index.post'
+import adminReportsList from '../../../server/api/v1/admin/reports/index.get'
+import adminReportResolve from '../../../server/api/v1/admin/reports/[id]/resolve.post'
+import adminCommunityReview from '../../../server/api/v1/admin/communities/[id]/review.post'
+import adminContentModerate from '../../../server/api/v1/admin/content/[type]/[id]/moderate.post'
+import blocksList from '../../../server/api/v1/blocks/index.get'
+import blockCreate from '../../../server/api/v1/blocks/index.post'
+import blockDelete from '../../../server/api/v1/blocks/[userId].delete'
+import conversationsList from '../../../server/api/v1/conversations/index.get'
+import conversationCreate from '../../../server/api/v1/conversations/index.post'
+import conversationDetail from '../../../server/api/v1/conversations/[id].get'
+import messageCreate from '../../../server/api/v1/conversations/[id]/messages.post'
+import eventCommunityLink from '../../../server/api/v1/me/organizer/events/[id]/community.put'
+import mediaUpload from '../../../server/api/v1/media/index.post'
+import mediaDetail from '../../../server/api/v1/media/[id].get'
+import mediaContent from '../../../server/api/v1/media/[id]/content.get'
+import mediaDelete from '../../../server/api/v1/media/[id].delete'
+
 export interface HarnessOptions {
   databaseUrl: string
   env?: Record<string, string>
@@ -147,6 +191,49 @@ const ROUTES: [string, string, RouteModule][] = [
   ['POST', '/api/v1/notifications/read', notificationsRead as RouteModule],
   ['GET', '/api/v1/organizers/:slug', organizerPageGet as RouteModule],
   ['POST', '/api/v1/admin/events/:id/review', adminReview as RouteModule],
+  ['GET', '/api/v1/communities', communitiesList as RouteModule],
+  ['POST', '/api/v1/communities', communitiesCreate as RouteModule],
+  ['GET', '/api/v1/communities/by-slug/:slug', communityDetail as RouteModule],
+  ['GET', '/api/v1/communities/by-slug/:slug/events', communityEvents as RouteModule],
+  ['PATCH', '/api/v1/communities/:id', communityPatch as RouteModule],
+  ['DELETE', '/api/v1/communities/:id', communityDelete as RouteModule],
+  ['POST', '/api/v1/communities/:id/publish', communityPublish as RouteModule],
+  ['POST', '/api/v1/communities/:id/join', communityJoin as RouteModule],
+  ['POST', '/api/v1/communities/:id/leave', communityLeave as RouteModule],
+  ['GET', '/api/v1/communities/:id/members', communityMembers as RouteModule],
+  ['POST', '/api/v1/communities/:id/members/decide', communityMemberDecide as RouteModule],
+  ['POST', '/api/v1/communities/:id/members/:userId/manager', communityMemberManager as RouteModule],
+  ['DELETE', '/api/v1/communities/:id/members/:userId/manager', communityMemberDemote as RouteModule],
+  ['POST', '/api/v1/communities/:id/transfer', communityTransfer as RouteModule],
+  ['GET', '/api/v1/communities/:id/posts', communityPostsList as RouteModule],
+  ['POST', '/api/v1/communities/:id/posts', communityPostsCreate as RouteModule],
+  ['GET', '/api/v1/posts/:id', postDetail as RouteModule],
+  ['PATCH', '/api/v1/posts/:id', postPatch as RouteModule],
+  ['DELETE', '/api/v1/posts/:id', postDelete as RouteModule],
+  ['POST', '/api/v1/posts/:id/comments', postComments as RouteModule],
+  ['POST', '/api/v1/posts/:id/reactions', postReaction as RouteModule],
+  ['POST', '/api/v1/posts/:id/moderate', postModerate as RouteModule],
+  ['PATCH', '/api/v1/comments/:id', commentPatch as RouteModule],
+  ['DELETE', '/api/v1/comments/:id', commentDelete as RouteModule],
+  ['POST', '/api/v1/comments/:id/reactions', commentReaction as RouteModule],
+  ['POST', '/api/v1/comments/:id/moderate', commentModerate as RouteModule],
+  ['POST', '/api/v1/reports', reportCreate as RouteModule],
+  ['GET', '/api/v1/admin/reports', adminReportsList as RouteModule],
+  ['POST', '/api/v1/admin/reports/:id/resolve', adminReportResolve as RouteModule],
+  ['POST', '/api/v1/admin/communities/:id/review', adminCommunityReview as RouteModule],
+  ['POST', '/api/v1/admin/content/:type/:id/moderate', adminContentModerate as RouteModule],
+  ['GET', '/api/v1/blocks', blocksList as RouteModule],
+  ['POST', '/api/v1/blocks', blockCreate as RouteModule],
+  ['DELETE', '/api/v1/blocks/:userId', blockDelete as RouteModule],
+  ['GET', '/api/v1/conversations', conversationsList as RouteModule],
+  ['POST', '/api/v1/conversations', conversationCreate as RouteModule],
+  ['GET', '/api/v1/conversations/:id', conversationDetail as RouteModule],
+  ['POST', '/api/v1/conversations/:id/messages', messageCreate as RouteModule],
+  ['PUT', '/api/v1/me/organizer/events/:id/community', eventCommunityLink as RouteModule],
+  ['POST', '/api/v1/media', mediaUpload as RouteModule],
+  ['GET', '/api/v1/media/:id', mediaDetail as RouteModule],
+  ['GET', '/api/v1/media/:id/content', mediaContent as RouteModule],
+  ['DELETE', '/api/v1/media/:id', mediaDelete as RouteModule],
   ['GET', '/api/dev/sms/last', devSmsLast as RouteModule],
 ]
 
@@ -212,13 +299,18 @@ export async function createHarness(options: HarnessOptions): Promise<Harness> {
     ): Promise<ApiResponse<T>> {
       const headers = new Headers({ 'x-forwarded-for': '203.0.113.7', ...(callOptions.headers ?? {}) })
       if (callOptions.cookie) headers.set('cookie', callOptions.cookie)
-      let body: string | undefined
+      let body: string | FormData | undefined
       // `Request` rejects a body on GET/HEAD; callers pass `{}` uniformly, so
       // drop it here rather than making every test remember the rule.
       const bodyAllowed = method !== 'GET' && method !== 'HEAD'
       if (callOptions.body !== undefined && bodyAllowed) {
-        headers.set('content-type', 'application/json')
-        body = JSON.stringify(callOptions.body)
+        if (callOptions.body instanceof FormData) {
+          // The Request constructor adds the multipart boundary itself.
+          body = callOptions.body
+        } else {
+          headers.set('content-type', 'application/json')
+          body = JSON.stringify(callOptions.body)
+        }
       }
       const init: RequestInit = { method, headers }
       if (body !== undefined) init.body = body

@@ -90,9 +90,9 @@ Legend: ✔ allowed · — denied · ◐ scoped/partial. Server enforces every c
 
 **Attendee-list privacy resolution (fixes Phase 0 ambiguity):** attendee identities are **never shown to anonymous visitors** (counts only). The `attendee_list_visibility` setting means: `hidden` = nobody but self; `participants-only` (default) = other confirmed registrants of that occurrence and the organizer; `public` = any *authenticated* user. Organizers additionally always see the confirmed count and display names of `participants-only`/`public` attendees for their own occurrence — required to run the event — but never contact details.
 
-## 12. Direct-message blocking (proposed, pending founder approval D-05)
+## 12. Direct-message blocking (implemented, D-05 approved)
 
-Recommendation: **blocking is in MVP**. If approved: a block is directional (`user_blocks`), prevents the blocked party from initiating a new conversation and from sending further messages in an existing conversation (the blocker may still read history), is invisible to the blocked party (their sends fail with a generic `MESSAGE_NOT_DELIVERED`-style state — Phase 5 fixes exact UX without confirming the block), and can be lifted by the blocker at any time. Reporting remains separate and available regardless of block state. If the founder rejects blocking for MVP, §7/J5 ship with report-only and this section is removed by the Phase 5 change — the ERD marks `user_blocks` accordingly.
+**Blocking is in MVP and implemented in Phase 5.** A block is directional (`user_blocks`), prevents the blocked party from initiating a new conversation and from sending further messages in an existing conversation (the blocker may still read history), is invisible to the blocked party (their sends fail with `403 FORBIDDEN` and the reason `interaction_blocked`; the UI does not confirm who blocked whom), and can be lifted by the blocker at any time. Reporting remains separate and available regardless of block state. The blocked party sees no block indicator, count change or notification; their content is filtered from the blocker's feed and vice versa. Reporting remains available.
 
 ## 13. State transition summary
 
@@ -166,3 +166,100 @@ Provisional choice. It is normative for the shipped slice.
 - **Free events (A-1).** There is no price field. The UI labels events «رایگان» /
   "Free" because MVP policy makes every event free; this is a policy label, not a
   stored amount.
+
+
+## 14. Phase 5 as-built — communities, social and messaging
+
+This section records the choices the Phase 5 code makes. It is normative for the
+shipped slice and follows §6, §7, §11 and §12.
+
+### 14.1 Community lifecycle and membership
+
+- **Creation.** Any authenticated active account may create a `draft` community.
+  The creator becomes its active `manager` in the same transaction. Categories
+  must exist in the seeded taxonomy (1–3), the city slug must exist, and the slug
+  is stable and unique.
+- **Publication.** A draft/rejected community can be submitted by its manager.
+  An *established* organizer profile publishes directly; every other account goes
+  to `pending_review` and is invisible publicly until a platform admin approves.
+  Rejection sets `rejected`; the manager may resubmit.
+- **Membership.** `open` joins become `active` immediately; `approval` joins become
+  `pending`. Managers approve (`active`) or reject (`rejected`). Leaving is
+  `left`; manager removal/archival is `removed`. A removed/rejected user may
+  request again. A user who already has an active or pending row gets `409`, not a
+  second row.
+- **Sole manager (D-13).** A manager may not leave while other active members
+  remain unless another active manager exists: the API answers `409
+  sole_manager_must_appoint_successor`. A sole manager may leave when no other
+  active member remains; that archives the community. Managers may appoint/demote
+  managers, but the last manager cannot be demoted. Ownership transfer appoints the
+  target manager and demotes the actor in one transaction.
+- **Archival (soft deletion).** `DELETE /communities/:id` (manager) sets
+  `publication_status = 'archived'` and `deleted_at`, marks active memberships
+  `removed`, and clears `events.community_id` **in the same transaction**. Events,
+  occurrences and registrations are untouched. The FK also uses `SET NULL`, so a
+  future code path cannot invent a cascade. No unarchive endpoint exists.
+- **Authorization.** Manager capability is always resolved from the current
+  `community_memberships` row. A manager role grants **no** event rights.
+  Community managers cannot link another organizer's event; only the event's
+  organizer may set/clear `community_id`, and only to a published community.
+
+### 14.2 Posts, comments and reactions
+
+- Public reads on a published community list only `published` posts/comments.
+  Managers see `hidden`/`removed` rows in the same feed for moderation; authors
+  can still see their own visible content. Removed content is soft-deleted.
+- Writes require an **active** membership for that community. Authors may edit and
+  remove their own content; a manager may `hide`, `remove` or `restore` any post or
+  comment in their community. A platform admin may moderate any post/comment from
+  the admin surface.
+- Comments allow one nesting level; a reply to a reply is `400`.
+- Reactions are likes, one per user per target, toggled by `POST`. Blocked pairs
+  cannot react to each other.
+
+### 14.3 Direct messages
+
+- Initiation requires **shared context**: both users have active memberships in
+  the same published community, or confirmed registrations for the same published
+  event occurrence. Without it the API answers `403 shared_context_required`.
+- A conversation is an ordered unique pair. Existing conversations stay readable
+  while the pair shares no current context. Only the two participants can read or
+  send; a non-participant receives `404`, never `403`, so ids are not an oracle.
+- A block in either direction stops new messages in an existing conversation
+  (`403 interaction_blocked`) but does not delete history. Message notifications
+  carry only the conversation id, never the body. Admins have no read endpoint for
+  DMs.
+- Reads mark incoming messages `read_at`; the response reflects that read.
+
+### 14.4 Reports and moderation
+
+- A report is accepted only after resolving the target and confirming the reporter
+  can see it: published community/post/comment/event, an active user, or a message
+  in a conversation the reporter participates in. Hidden/removed content and
+  non-participant messages answer `404`.
+- Duplicate open/under-review reports by the same reporter for the same target are
+  idempotent. Report rows are admin-only; details never appear in public APIs,
+  notifications or audit metadata.
+- Admins list the queue and resolve to `under_review`,
+  `resolved_action_taken` or `resolved_no_action`. Content action is a separate
+  call (`admin/content/:type/:id/moderate`) so a resolution cannot silently imply
+  a deletion that never happened.
+- Report creation, message sending and uploads use the existing PostgreSQL
+  fixed-window rate limiter (`report:create` 10/day, `message:send` 60/min,
+  `media:upload` 20/hour).
+
+### 14.5 Media
+
+- Uploads are multipart images only: JPEG/PNG/WebP detected from magic bytes, never
+  SVG or HTML, ≤5 MB by default. A declared type outside that allow-list is
+  rejected even when the bytes are valid.
+- Keys are server-generated (`purpose/user/uuid.ext`), the bucket is private, and
+  the database row is the source of truth. Community covers need an active manager;
+  event covers need the event organizer. Public visibility derives from the
+  attached community/event being published, not from a client flag.
+- Signed URLs expire in ≤15 minutes (default 900 s). The app's byte proxy re-checks
+  authorization on every read, so a shared URL cannot bypass access. The storage
+  port has a MinIO adapter (production) and an in-memory adapter (development and
+  tests only); production boot rejects the memory adapter.
+- There is no orphan sweep or image-derivative pipeline yet; deletion is soft at
+  the row and hard at the object.

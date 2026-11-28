@@ -58,7 +58,8 @@ D-01 approved as Option C (ADR-0018), Phase 0.1 audit approved as documentation 
 - **Acceptance:** AC-EVENT lines pass; J1/J4 e2e green.
 - **Docs:** DOMAIN-MODEL/ERD as-built deltas, ADR-0007/0008 validation notes, D-10 + A-4 closure.
 
-## Phase 5 — Communities & social interactions
+## Phase 5 — Communities & social interactions — **implemented (2026-10-14)**
+- **Delivered:** community create/publish/review, membership + manager rules, posts/comments/reactions with author and manager moderation, reports with an admin queue, blocking and shared-context DMs, content-sniffed media with storage adapters, event↔community link by the organizer, and API-driven fa/en UI for discovery, detail, creation, management and messages. Evidence is in AC-P5; open items are the admin **queue UI**, a live MinIO test, attachments, derivatives and an orphan sweep.
 - **Prereqs:** Phase 4 (event-community linking reuses event module).
 - **Scope:** communities CRUD + review states, membership join/leave/approve, posts/comments/reactions, reporting (user side), 1-to-1 messaging with initiation/blocking rules (D-05/D-07 closure required first), community-linked events surfaced.
 - **Tests:** membership/role matrix, DM participant authorization (T-07), report flow, XSS corpus on all content fields (T-09).

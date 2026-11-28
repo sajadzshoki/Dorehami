@@ -1,0 +1,17 @@
+/** POST /api/v1/communities/:id/posts — active members only. */
+import { getRouterParam } from 'h3'
+import { database, handleApi, ok, readBodyValidated, requireAuth } from '../../../../../utils/http'
+import { apiError } from '../../../../../utils/errors'
+import { postCreateSchema } from '../../../../../services/communities/validation'
+import { createPost } from '../../../../../services/communities/posts'
+
+export default defineEventHandler(async (event) =>
+  handleApi(event, async () => {
+    const auth = await requireAuth(event)
+    const id = getRouterParam(event, 'id')
+    if (!id) throw apiError(404, 'NOT_FOUND')
+    const body = await readBodyValidated(event, postCreateSchema)
+    setResponseStatus(event, 201)
+    return ok({ post: await createPost(database(), auth.user.id, id, body.body) })
+  }),
+)

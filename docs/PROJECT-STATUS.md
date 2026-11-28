@@ -1,29 +1,30 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 4 (event discovery, recurrence and registration) — implemented and
-verified against a real PostgreSQL; see §0.2.** The repository now has the event
-slice end to end: organizer activation, event CRUD with a publication state
-machine, recurring series with materialized occurrences, public discovery/search
-and calendar, transactional registration/cancellation, attendee privacy, ICS
-export, in-app notifications for the defined triggers, and API-driven Persian-first
-UI for homepage, discovery, calendar, event detail, organizer workspace and “my
-registrations”.
+**Phase 5 (communities, social interactions, messaging and media) — implemented
+and verified against a real PostgreSQL; see §0.3.** The repository now has the
+community slice end to end: community creation/publication/review, membership and
+manager roles, posts/comments/reactions with moderation, blocking, shared-context
+1-to-1 messaging, polymorphic reports with an admin queue, and content-sniffed
+image uploads with DB-backed authorization. The API-driven Persian-first UI covers
+community discovery, community detail, creation, management, messages and the
+organizer event↔community link.
 
-Phase 3's identity slice remains in place (§0.1). Phase 1's foundation and exit
-gate remain as recorded in §6: 10 of 13 AC-P1 criteria verified, and AC-P1
-7/10/11 verified for the artifact but blocked for container execution (no Docker
-daemon, no registry, and a git token without `workflows` permission, so CI is still
-not committed). Those blockers are unchanged and are not claimed as resolved by
-Phase 4.
+Phases 3 and 4 remain in place (§0.1, §0.2). Phase 1's foundation and exit gate
+remain as recorded in §6: 10 of 13 AC-P1 criteria verified, and AC-P1 7/10/11
+verified for the artifact but blocked for container execution (no Docker daemon,
+no registry, and a git token without `workflows` permission, so CI is still not
+committed). Those blockers are unchanged and are not claimed as resolved by
+Phase 5.
 
-Known Phase 4 limits (documented, not silent): no media-upload pipeline (curated
-local photography is used), no community↔event linking or `/communities` API
-(Phase 5), no admin review **queue UI**, no scheduled occurrence top-up job, and no
-calendar-app import test for ICS. The public `/communities`, `/communities/[id]`,
-`/about` and `/design` pages still use Phase 2 presentation content; the event
-pages and `/app` no longer do. `scripts/seed-dev.mjs` seeds review content into a
-**non-production** database only.
+Known Phase 5 limits (documented, not silent): the **MinIO adapter has not been
+run against a live bucket** (no Docker daemon; configuration tests cover it and
+`MEDIA_DRIVER=memory` is rejected in production), public covers are app-mediated
+rather than a public derivative bucket, there is no image-derivative or orphan
+sweep job, admin moderation has **no queue UI**, and post/message attachments are
+not implemented. Push notifications, payments and a scheduled occurrence top-up
+job remain later phases. `scripts/seed-dev.mjs` seeds two events and one community
+into a **non-production** database only.
 
 ## 0. UI Redesign phase — Persian-first discovery interface (implemented)
 
@@ -174,15 +175,15 @@ Priorities: **Blocker** = Phase 1 cannot start/complete · **High** = needed by 
 | D-02 | PostgreSQL major (17 vs 18) and JS driver (`pg` vs `postgres-js`) | PG 18 if the Phase 1 restore/upgrade spike is clean, else 17; one driver only (`pg` default per peer range) | Mature-but-current; driver choice affects Drizzle dialect code | Locked for MVP; upgrades become planned events | High (inside Phase 1) | No — technical | ADR-0003 |
 | D-03 | Package manager + TypeScript line | pnpm via Corepack (exact pin at bootstrap); TypeScript latest 5.x (5.9.3 observed) | Nuxt-UI peer range allows TS 7, but 5.x is the conservative tooling-safe line | Revisit TS major deliberately later | Normal (Phase 1) | No — technical | ADR-0001 |
 | D-04 | Organizer trust levels: promotion thresholds; what needs pre-publication review (events? communities? posts?) | Start strict-but-narrow: review **events and communities only** for organizers with <3 completed, unreported events; posts report-based only; tune with Phase 7 data | Balances safety vs supply bottleneck (risk R-5); measurable | Some friction for brand-new organizers; admin queue must exist by Phase 4/7 | High (Phase 4) | **Yes** — product policy | DOMAIN-MODEL §2; MVP-SCOPE note; ADR-0006 |
-| D-05 | Is user **blocking** in MVP? | **Yes** (design in DOMAIN-MODEL §12; `user_blocks` in ERD) | Basic safety primitive for 1-to-1 messaging; cheap relative to retrofitting | Phase 5 scope grows slightly; blocked-send UX must reveal nothing | High (Phase 5, decide by Phase 4) | **Yes** — product/safety policy | DOMAIN-MODEL §12 (remove “proposed”), ERD (unmark), USER-FLOWS J5, MVP-SCOPE §1 |
+| D-05 | Is user **blocking** in MVP? | ✅ **APPROVED and implemented in Phase 5** (DOMAIN-MODEL §12/§14.3; `user_blocks` + `/blocks`) | Basic safety primitive for 1-to-1 messaging; cheap relative to retrofitting | Phase 5 scope grows slightly; blocked-send UX must reveal nothing | High (Phase 5, decide by Phase 4) | **Yes** — product/safety policy | Done: DOMAIN-MODEL §12/§14, ERD §5, API-CONTRACTS §10, USER-FLOWS J5 |
 | D-06 | Legal retention: reports, audit logs, deleted accounts/content; admin access to DMs | **No retention period is asserted.** Commission legal review before Phase 8; interim engineering defaults (audit append-only retained, personal data minimized) are *not* compliance claims. Recommended product stance: admins cannot read DMs | No legal evidence exists in this repo; fabricating periods/compliance would be false assurance | Phase 8 launch gate may slip if legal review is late | High (launch gate) | **Yes** — legal/founder | ADR-0016; DOMAIN-MODEL §9; SECURITY docs (any period stated) |
-| D-07 | DM initiation contexts | Shared context only (same community membership or same event occurrence registration), no cold messaging; no message-request inbox in MVP | Smallest abuse surface for “basic 1-to-1” scope | Some legitimate contacts need a shared event/community first | High (Phase 5) | **Yes** — product policy | DOMAIN-MODEL §7; USER-FLOWS J5 |
+| D-07 | DM initiation contexts | ✅ **Implemented in Phase 5**: shared context only (same community membership or same published event occurrence registration), no cold messaging or message-request inbox | Smallest abuse surface for “basic 1-to-1” scope | Some legitimate contacts need a shared event/community first | High (Phase 5) | **Yes** — product policy | Done: DOMAIN-MODEL §7/§14.3, API-CONTRACTS §10.3 |
 | D-08 | Slug strategy (was Q-13) | Single stable ASCII slug per public resource, generated once, 301 on rename | One canonical URL family; per-locale slugs double the redirect/SEO surface | Persian titles transliterated or ID-suffixed in URLs | Normal (Phase 2) | No — technical (founder may veto for brand reasons) | ERD §3 (done); SEO-AND-PERFORMANCE §2 |
 | D-09 | Launch scope: default locale, phone country scope, initial cities/categories (was Q-08); MVP events free (A-1); public communities only (A-3) | Keep provisional: `fa` default, Iran (+98) phones, free events, public communities — **founder to confirm before Phase 3 copy/UX hardens** | Everything technical works under these, but market choices are not engineering's to finalize | Wrong defaults cost rework in onboarding/discovery copy | High (Phase 2–3) | **Yes** — business | PRD §11; MVP-SCOPE §4; I18N-AND-DATE §1; ERD phone note |
 | D-10 | Online-event join-link reveal; registration close time; attendee-cancellation deadline (was Q-04) | Join details to confirmed registrants only; close at occurrence start; attendee cancellation until occurrence start | Matches DOMAIN-MODEL §5 provisional policy; simplest defensible rules | Late cancellations can strand seats (no waitlist in MVP) | High (Phase 4) | **Yes** — product policy | DOMAIN-MODEL §5 (drop “provisional”); USER-FLOWS J1/J4 |
 | D-11 | Age policy / minimum age (was Q-01) | **Not decided — no legal basis asserted.** Founder/legal to set before Phase 3 onboarding ships | Collecting birthdates “just in case” violates data minimization (ERD §3) | May add an onboarding gate late if required | High (Phase 3 gate) | **Yes** — legal/founder | PRD; DOMAIN-MODEL §1; ERD (only if a field is truly required) |
 | D-12 | Persian term for “community”; typeface; dark tokens (was Q-07/Q-09) | Native-speaker copy review in Phase 2 picks the term; self-hosted Persian-capable font | Brand rule: native copy, never literal translation | Term change after Phase 5 is costly (routes/labels) | Normal (Phase 2) | **Yes** — brand (founder or delegated native reviewer) | BRAND; GLOSSARY; I18N-AND-DATE |
-| D-13 | Sole-manager community exit (was Q-03) | Must appoint a successor manager or archive the community (cannot orphan it) | Prevents unmanageable communities and moderation gaps | Slight friction on exit; archival flow needed in Phase 5 | Normal (Phase 5) | No — technical/product default (founder may veto) | DOMAIN-MODEL §6 (drop “provisional”) |
+| D-13 | Sole-manager community exit (was Q-03) | ✅ **Implemented in Phase 5**: must appoint a successor manager or archive the community (cannot orphan it) | Prevents unmanageable communities and moderation gaps | Slight friction on exit; archival flow needed in Phase 5 | Normal (Phase 5) | No — technical/product default (founder may veto) | Done: DOMAIN-MODEL §6/§14.1, API-CONTRACTS §10.1 |
 | D-14 | Minimal product metrics (was Q-11); CAPTCHA stance (was Q-15); ICS access mode (was Q-14) | Metrics: the four PRD §10 aggregates, self-hosted/none by default. CAPTCHA: none initially; enable only on measured abuse with a privacy-reviewed provider. ICS: authenticated download first; signed links only if calendar testing demands it | Privacy-conscious MVP; each is reversible when measured | Less early analytics visibility | Normal (Phases 6–8) | Metrics/CAPTCHA: **yes** (privacy stance). ICS: no | PRD §10; SECURITY-BASELINE §7; API-CONTRACTS §7 |
 
 | D-15 | Onboarding interest rules: min/max selections; interests = categories or a separate list? | Require 1–10 selections (Provisional bounds); interests reference the same category taxonomy (no parallel list) | Avoids dead-end personalization and a second taxonomy to administer | Discovery ranking and onboarding copy sized in Phase 2–3 | Normal (Phase 2–3) | No — product default, founder may veto | PRD §7; ERD `user_interests`; USER-FLOWS J2 |
@@ -319,3 +320,48 @@ payloads; ICS is a public non-JSON endpoint; discovery/calendar cache headers ar
 public only for anonymous reads; the series regeneration pin rule is stricter
 than ADR-0007's sketch; and the materialization horizon has no background refill.
 `/fa` remains the default and `fa` UI is RTL.
+
+## 0.3 Phase 5 — communities, social interactions, messaging and media (implemented)
+
+Phase 5 adds the second product pillar. It does not change the token system,
+locale routing, component contracts or the Phase 3/4 auth and registration paths.
+
+**Data model.** Migration `0003_communities_social.sql` adds `communities`,
+`community_categories`, `community_memberships`, `community_posts`, `comments`,
+`reactions`, `user_blocks`, `direct_conversations`, `direct_messages`,
+`content_reports` and `media_assets`, and adds `events.community_id` with
+`ON DELETE SET NULL`. ERD §5 is the as-built reference, including the polymorphic
+`content_reports` divergence.
+
+**Backend.** `server/services/communities/` (validation, community lifecycle,
+membership/manager rules, posts/comments/reactions), `server/services/social/`
+(blocks, reports), `server/services/messaging/` (shared-context DMs) and
+`server/services/media/` (storage port with MinIO + memory adapters, magic-byte
+sniffing, signed URLs, visibility proxy). Every route in API-CONTRACTS §10 exists.
+Permissions are resolved from current membership rows, never from client input;
+manager status confers no event rights.
+
+**Frontend.** `/communities` (filters and sort synced to the URL),
+`/communities/[slug]` (join/leave, posts, comments, reactions, report, block, DM,
+moderation), `/communities/new`, `/communities/[slug]/manage` (edit, cover upload,
+member decisions, manager appointment/transfer, archive) and `/messages` are
+API-driven with loading/empty/error states. The organizer event page gained the
+community-link section. `app/data/events.ts` sample communities are no longer used;
+the dev seed now creates a real community and a linked event.
+
+**Tests and verification.** See AC-P5 for criterion-by-criterion evidence.
+104 unit tests (15 files) pin time/DST, recurrence, search, slugs, ICS, config,
+crypto and media magic-byte/signature behaviour. 76 integration tests (9 files)
+boot the real H3 pipeline against PostgreSQL 18.6: community lifecycle and review,
+membership/manager rules, post/comment/reaction scopes, archival keeping events
+and registrations, shared-context DMs, symmetric blocking, report visibility and
+dedupe, admin resolution, and private media. `pnpm check` is green (lint,
+typecheck, unit, tokens 17/17, config, secret scan, build), `pnpm ui:check` is
+**96/96** across both locales, and the built `.output` was driven through OTP →
+community → post → DM → block → report on the dev database.
+
+**Deliberate limits recorded in docs.** No live MinIO test, no public cover
+derivatives, no admin queue UI, no attachments, no orphan sweep, and no unarchive
+endpoint. A block hides interactions without revealing itself; admins still have
+no DM read endpoint. These are stated in ERD §5, DOMAIN-MODEL §14,
+API-CONTRACTS §10 and ADR-0011.

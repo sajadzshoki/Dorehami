@@ -248,3 +248,83 @@ column yet), organizer profile editing/avatar, admin review **queue UI**, the
 scheduled occurrence top-up job, push notifications, and payment/pricing. Events
 are free in MVP (A-1). The public `/communities` and `/about` pages still render
 Phase 2 presentation content and are not API-backed until Phase 5.
+
+## 10. Phase 5 as-built — communities, social, messaging and media
+
+All routes are under `/api/v1`, use the §2 envelope and the §4 error shape, and
+authenticate with the session cookie. `404` is used where confirming existence
+would leak a private row; `403` is reserved for a known resource the caller may not
+act on. Pagination is `page`/`pageSize` (1–100, default 20) with `total` and
+`hasMore`.
+
+### 10.1 Communities
+
+| Method & path | Auth | Semantics |
+|---|---|---|
+| `GET /communities` | public | Published only. Filters `q` (normalized search text), `city`, `category`, `sort=active\|popular\|newest`; `pageSize` max 48. Returns `CommunitySummary[]`. |
+| `POST /communities` | auth | Creates a draft + founder manager in one transaction. Body: name, description, city, categorySlugs (1–3), joinPolicy. `409 COMMUNITY_SLUG_TAKEN` is not exposed: the slug is derived server-side. |
+| `GET /communities/by-slug/:slug` | public | Published detail `CommunityDetail`. Managers additionally receive their membership and draft/pending state; other callers get `404` for an unpublished slug. |
+| `GET /communities/by-slug/:slug/events` | public | Upcoming published events linked to the community, ordered by next occurrence. |
+| `PATCH /communities/:id` | manager | Name/description/city/categories/joinPolicy. Archived → `409`. |
+| `POST /communities/:id/publish` | manager | `draft`/`rejected` → `published` for an established organizer, otherwise `pending_review`. |
+| `POST /communities/:id/join` | auth | Active membership for `open`, `pending` for `approval`; repeat → `409 ALREADY_MEMBER`. |
+| `POST /communities/:id/leave` | active member | `left`, or `409 sole_manager_must_appoint_successor` (see DOMAIN-MODEL §14.1). A sole manager with no other active member archives the community. |
+| `GET /communities/:id/members` | active member/manager | Display name, role, status, joinedAt. Never phone or locale. Pending rows are manager-only. |
+| `POST /communities/:id/members/decide` | manager | `{ userId, decision: approve\|reject }` on a pending row; `404` if not pending. |
+| `POST /communities/:id/members/:userId/manager` | manager | Appoints an active member; `POST .../manager/delete` demotes, `409 last_manager` for the last one. |
+| `POST /communities/:id/transfer` | manager | `{ userId }` target must be an active member; the actor becomes a member. |
+| `DELETE /communities/:id` | manager | Archives and clears event links atomically; idempotent? No — archived answers `409`. |
+
+### 10.2 Posts, comments and reactions
+
+| Method & path | Auth | Semantics |
+|---|---|---|
+| `GET /communities/:id/posts` | public on published | `published` only for outsiders; managers also receive `hidden`/`removed`. Cursor-free page pagination, newest first. |
+| `POST /communities/:id/posts` | active member | Body 1–5000; `403 membership_required` otherwise; blocked pair → `403 interaction_blocked`. |
+| `GET /posts/:id` | public/manager | Post + its comments (one nesting level) + reaction count and `reactedByMe` when signed in. Hidden/removed → `404` to non-managers. |
+| `PATCH /posts/:id`, `DELETE /posts/:id` | author | Edit/soft-delete own post; `404` for a foreign id. |
+| `POST /posts/:id/moderate` | community manager | `{ action: hide\|remove\|restore, reason? }`. |
+| `POST /posts/:id/comments` | active member | Creates a top-level comment. |
+| `POST /posts/:id/reactions` | active member | Toggles a like; returns `{ reacted: boolean, count }`. |
+| `PATCH /comments/:id`, `DELETE /comments/:id` | author | Same author rules as posts. |
+| `POST /comments/:id/reactions` | active member | Toggle a like. |
+| `POST /comments/:id/moderate` | manager | `hide\|remove\|restore`. |
+
+### 10.3 Messaging, blocking and reports
+
+| Method & path | Auth | Semantics |
+|---|---|---|
+| `POST /conversations` | auth | `{ userId }`, requires shared context (`403 shared_context_required`) and no block (`403 interaction_blocked`). Existing pair returns the same conversation id with `created: false` (the route answers `201` for both create and reuse, so clients must read the body). |
+| `GET /conversations` | auth | Own conversations, newest activity first, with peer display name and last message preview (no phone). |
+| `GET /conversations/:id` | participant | Messages oldest-first + peer summary; non-participant → `404`. Reading marks incoming messages read. |
+| `POST /conversations/:id/messages` | participant | Body 1–2000; block → `403 interaction_blocked`; rate limit `message:send` (60/min). Notification payload carries the conversation id only. |
+| `GET /blocks` | auth | Own block list (display names only). |
+| `POST /blocks` | auth | `{ userId }`; idempotent; cannot block self (`400`). Removes nothing from existing conversations. |
+| `DELETE /blocks/:userId` | auth | Idempotent unblock. |
+| `POST /reports` | auth | `{ targetType, targetId, reason, details? }`; target must be visible to the reporter (`404` otherwise); duplicate open report → `200` with the existing id. Rate limit 10/day. |
+
+### 10.4 Admin
+
+| Method & path | Auth | Semantics |
+|---|---|---|
+| `GET /admin/reports` | admin | Queue filter `status`, newest first; reporter identity is reduced to display name. |
+| `POST /admin/reports/:id/resolve` | admin | `{ status: under_review\|resolved_action_taken\|resolved_no_action, note? }`; audited. Does not itself hide content. |
+| `POST /admin/communities/:id/review` | admin | `{ decision: approve\|reject, reason? }` for `pending_review`; rejection requires a reason. |
+| `POST /admin/content/:type/:id/moderate` | admin | `type` is `post\|comment`; `hide\|remove\|restore`; audited with the target type and id, not the body. |
+
+### 10.5 Media
+
+| Method & path | Auth | Semantics |
+|---|---|---|
+| `POST /media` | auth | Multipart `file` + `purpose=community_cover\|event_cover`; JPEG/PNG/WebP sniffed from bytes, ≤5 MB, SVG rejected. Cover purposes require the matching manager/organizer role. Returns `{ id, url, width, height }`; `url` is a short-lived signed path. |
+| `GET /media/:id` | auth (owner or attachable role) | Metadata row, never the bytes. |
+| `GET /media/:id/content` | public if attached to published content | Re-checks community/event visibility then streams bytes with `Cache-Control: private, max-age=300`; otherwise `404`. |
+| `DELETE /media/:id` | uploader | Soft-deletes the row and removes the object. |
+
+**Divergences recorded, not silent.** (1) `content_reports` is one polymorphic
+`targetType`/`targetId` pair (ERD §5). (2) There is no public derivative bucket:
+published covers are served through `/media/:id/content`, so the SEO crawler path
+is app-mediated rather than a public object URL. (3) No endpoint uploads
+attachments to posts or messages in this phase. (4) The event link is organizer-only
+via `PUT /me/organizer/events/:id/community` with `{ communityId: string|null }`;
+a community manager has no write path to the event.

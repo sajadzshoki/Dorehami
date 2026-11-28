@@ -36,6 +36,8 @@ export interface DiscoveryFilters {
   categories?: string[] | undefined
   cities?: string[] | undefined
   formats?: EventFormatView[] | undefined
+  /** Community slug; only events linked to a published community match. */
+  community?: string | undefined
   /** Gregorian `YYYY-MM-DD`, interpreted in `timezone`. */
   from?: string | undefined
   to?: string | undefined
@@ -110,6 +112,13 @@ export async function discoverEvents(
       select 1 from event_categories ec
         join categories c on c.id = ec.category_id
        where ec.event_id = e.id and c.slug in (${list(filters.categories)})
+    )`)
+  }
+  if (filters.community) {
+    conditions.push(sql`exists (
+      select 1 from communities cm
+       where cm.id = e.community_id and cm.slug = ${filters.community}
+         and cm.publication_status = 'published' and cm.deleted_at is null
     )`)
   }
   if (filters.cities?.length) {

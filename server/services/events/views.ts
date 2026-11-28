@@ -11,6 +11,7 @@ import type { Database } from '../../utils/db'
 import {
   categories,
   cities,
+  communities,
   eventCategories,
   eventOccurrences,
   eventRegistrations,
@@ -32,6 +33,7 @@ export interface EventBundle {
   city: CityView | null
   categories: string[]
   organizer: OrganizerSummary
+  community: { id: string; slug: string; name: string } | null
   occurrences: OccurrenceRow[]
   /** Occurrence ids with a confirmed registration for the viewer (if any). */
   viewerConfirmed: Map<string, string>
@@ -58,10 +60,13 @@ export async function loadEventBundles(
       cityNameEn: cities.nameEn,
       organizerSlug: organizerProfiles.pageSlug,
       organizerName: organizerProfiles.displayName,
+      communitySlug: communities.slug,
+      communityName: communities.name,
     })
     .from(events)
     .leftJoin(cities, eq(cities.id, events.cityId))
     .innerJoin(organizerProfiles, eq(organizerProfiles.userId, events.organizerId))
+    .leftJoin(communities, eq(communities.id, events.communityId))
     .where(inArray(events.id, eventIds))
 
   const categoriesRows = await db
@@ -114,6 +119,10 @@ export async function loadEventBundles(
       ),
       categories: categoriesByEvent.get(row.event.id) ?? [],
       organizer: { slug: row.organizerSlug, displayName: row.organizerName },
+      community:
+        row.event.communityId && row.communitySlug
+          ? { id: row.event.communityId, slug: row.communitySlug, name: row.communityName ?? '' }
+          : null,
       occurrences: occurrencesByEvent.get(row.event.id) ?? [],
       viewerConfirmed,
     })
@@ -167,6 +176,7 @@ export function toEventSummary(bundle: EventBundle, now: Date, viewerId?: string
     city: bundle.city,
     categories: bundle.categories,
     organizer: bundle.organizer,
+    community: bundle.community,
     timezone: bundle.event.timezone,
     contentLocale: bundle.event.contentLocale === 'en' ? 'en' : 'fa',
     nextOccurrence: next ? toOccurrenceView(bundle, next, viewerId) : null,

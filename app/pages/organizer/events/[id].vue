@@ -5,6 +5,7 @@
 // the occurrence `revision` for optimistic concurrency, and a reason for a
 // cancellation so registrants are told why. The page never edits a registration.
 import type { OrganizerEvent } from '~/types/events'
+import type { CommunitySummary } from '~/types/communities'
 import { isValidIanaZone, wallClockToIso } from '~/utils/timezone'
 
 const { t, locale } = useI18n()
@@ -32,6 +33,34 @@ const occurrences = computed(() => event.value?.occurrences ?? [])
 const eventTimezone = computed(() => event.value?.timezone ?? 'Asia/Tehran')
 const eventCancelled = computed(() => event.value?.status === 'cancelled')
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Event not found', fatal: true })
+
+const communities = await useAsyncData('organizer-communities', () =>
+  requestFetch<{ data: { items: CommunitySummary[] } }>('/api/v1/communities', { query: { pageSize: 48 } }),
+)
+const linkedCommunityId = ref('')
+watchEffect(() => {
+  linkedCommunityId.value = event.value?.community?.id ?? ''
+})
+const communityOptions = computed(() => [
+  { value: '', label: t('community.noCommunity') },
+  ...(communities.data.value?.data.items ?? []).map((community) => ({ value: community.id, label: community.name })),
+])
+async function saveCommunityLink() {
+  busy.value = 'community'
+  errorMessage.value = ''
+  try {
+    await $fetch(`/api/v1/me/organizer/events/${eventId.value}/community`, {
+      method: 'PUT',
+      body: { communityId: linkedCommunityId.value || null },
+    })
+    notice.value = t('community.saved')
+    await refresh()
+  } catch {
+    errorMessage.value = t('community.errors.generic')
+  } finally {
+    busy.value = ''
+  }
+}
 
 const catalog = await useAsyncData('catalog-organizer', () =>
   requestFetch<{ data: { cities: { slug: string; nameFa: string; nameEn: string }[] } }>('/api/v1/catalog'),
@@ -374,6 +403,23 @@ const publicPath = computed(() => (event.value ? localePath(`/events/${event.val
                 }}</UiAppButton>
               </div>
             </form>
+          </section>
+
+          <!-- community link: the organizer's decision, never a manager's -->
+          <section class="rounded-xl bg-raised p-5 ring-1 ring-subtle-line/70">
+            <h2 class="text-lg font-extrabold text-ink">{{ t('community.linkEvent') }}</h2>
+            <p class="mt-1 text-xs text-muted">{{ t('community.linkEventHint') }}</p>
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+              <UiAppSelect
+                v-model="linkedCommunityId"
+                :label="t('communities.title')"
+                :options="communityOptions"
+                class="min-w-[14rem] flex-1"
+              />
+              <UiAppButton :loading="busy === 'community'" @click="saveCommunityLink">{{
+                t('common.save')
+              }}</UiAppButton>
+            </div>
           </section>
 
           <!-- occurrences -->

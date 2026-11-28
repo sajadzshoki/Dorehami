@@ -108,7 +108,7 @@ Concurrency: registration runs in one transaction locking the occurrence row (or
 | `push_subscriptions` | id, user_id, endpoint (unique), keys, revoked_at | unique(endpoint) | H / P2 |
 | `content_reports` | id, reporter_id, target type+ids, reason, details, status, handled_by | index(status, created_at) | S (retention D-06) / P2 |
 | `media_assets` | id, uploader_id, bucket, object_key (unique), mime_type, size_bytes, width/height, status, event_id nullable FK, community_id nullable FK (≤1 owner set) | unique(object_key); index(event_id), index(community_id) | S→H after orphan sweep / P1 |
-| `user_blocks` **(Proposed, D-05)** | id, blocker_id FK, blocked_id FK, created_at | **unique(blocker_id, blocked_id)**; check(blocker_id <> blocked_id); index(blocked_id) | H on unblock / P2 |
+| `user_blocks` **(implemented, D-05)** | id, blocker_id FK, blocked_id FK, created_at | **unique(blocker_id, blocked_id)**; check(blocker_id <> blocked_id); index(blocked_id) | H on unblock / P2 |
 | `audit_logs` | id, actor_user_id, action, target_type, target_id, metadata (jsonb, minimal), ip, created_at | index(actor), index(target_type,target_id), index(created_at); **append-only** | never deleted in MVP / P2 |
 | `system_settings` | key PK, value jsonb, updated_by | — | Only if genuinely needed (Provisional: feature flags like `push_enabled`, review thresholds). No secrets here — secrets live in env. / P0 |
 
@@ -135,9 +135,39 @@ that every sketched column exists.
 | `event_categories` | `(event_id, category_id)` PK, both cascade; index on category. |
 | `event_registrations` | `id, occurrence_id → event_occurrences CASCADE, user_id → users CASCADE, status, registered_at, cancelled_at?, timestamps`. Partial unique index `event_registrations_active_unique` on `(occurrence_id, user_id) WHERE status='confirmed'`; index on `(user_id, status)`. |
 
-Deferred, and therefore absent from the schema: `media_assets`, community links,
-`event_series.series_end_at` (the rule's `until`/`count` covers it), and any
-attendance table (registration is not attendance). `event_occurrences.series_id`
+Phase 5 adds `events.community_id`, `media_assets` and the community/social tables.
+Still absent: `event_series.series_end_at` (the rule's `until`/`count` covers it),
+`push_subscriptions`, `system_settings`, and any attendance table (registration is
+not attendance). `event_occurrences.series_id`
 is a plain FK; the service never assigns an occurrence to a series of another
 event, and the insert paths are the only writers. A database-level composite FK
 is deferred rather than implied.
+
+
+## 5. Phase 5 as-built — communities, social, messaging and media
+
+Migration `0003_communities_social.sql` (Drizzle `db/schema.ts` mirrors it). The
+Phase 0 sketch is preserved; the deltas below are authoritative.
+
+| Table | As built |
+|---|---|
+| `communities` | `id, founder_id → users CASCADE, name, description, city_id? → cities SET NULL, join_policy ('open'\|'approval'), publication_status ('draft'\|'pending_review'\|'published'\|'rejected'\|'suspended'\|'archived'), slug UNIQUE, search_text, published_at?, deleted_at?, timestamps`. Checks for status, policy, name 2–80, description 10–2000. |
+| `community_categories` | `(community_id, category_id)` PK, both CASCADE. |
+| `community_memberships` | `id, community_id CASCADE, user_id CASCADE, role ('member'\|'manager'), status ('pending'\|'active'\|'left'\|'rejected'\|'removed'), joined_at?, timestamps`; `UNIQUE(community_id, user_id)`, index on `(user_id, status)` and `(community_id, status)`. |
+| `community_posts` | `id, community_id CASCADE, author_id CASCADE, body, status ('published'\|'hidden'\|'removed'), moderation_reason?, edited_at?, timestamps`. Index `(community_id, status, created_at)`. |
+| `comments` | `id, post_id CASCADE, author_id CASCADE, parent_comment_id?, body, status, moderation_reason?, edited_at?, timestamps`. One nesting level is enforced in the service (the self-FK is intentionally absent from the first migration to avoid an ordering dependency; the service rejects a parent whose own parent is set). |
+| `reactions` | `id, user_id, post_id?, comment_id?, type ('like')`; CHECK exactly one target; partial unique indexes `(user_id, post_id)` and `(user_id, comment_id)`. |
+| `content_reports` | `id, reporter_id, target_type ('community'\|'post'\|'comment'\|'event'\|'user'\|'message'), target_id uuid, reason, details?, status ('open'\|'under_review'\|'resolved_action_taken'\|'resolved_no_action'), handled_by?, handled_at?, resolution_note?, timestamps`; indexes on status and target. |
+| `user_blocks` | `id, blocker_id CASCADE, blocked_id CASCADE, created_at`; `UNIQUE(blocker_id, blocked_id)`, CHECK distinct, index on blocked_id. |
+| `direct_conversations` | `id, participant_a_id, participant_b_id, last_message_at?, timestamps`; ordered-pair `UNIQUE(a,b)`, CHECK distinct. |
+| `direct_messages` | `id, conversation_id CASCADE, sender_id, body, read_at?, created_at`; body 1–2000, index `(conversation_id, created_at)`. |
+| `media_assets` | `id, uploader_id, bucket, object_key UNIQUE, mime_type, size_bytes, width?, height?, purpose, status, event_id? SET NULL, community_id? SET NULL, timestamps`; CHECK at most one owner and `size_bytes > 0`; indexes on owner and uploader. |
+| `events` | Adds `community_id? → communities(id) ON DELETE SET NULL` plus `events_community_idx`. Archiving a community sets it null in the same transaction; no event or registration row is deleted. |
+
+**Divergence from the sketch:** `content_reports` uses one `target_type` + `target_id`
+pair rather than six nullable FKs. The service resolves the target and checks the
+reporter can see it before insert; admin reads are scoped by type. This keeps
+targets consistent across six tables without a six-way CHECK, and is recorded here
+rather than silently changing the ERD. `media_assets` has no public derivative
+path in this phase: public covers are served through the app's authorized byte
+route with a short browser cache.

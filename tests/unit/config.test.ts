@@ -11,6 +11,11 @@ const validProduction = {
   SMS_PROVIDER: 'kavenegar',
   KAVENEGAR_API_KEY: 'test-key',
   KAVENEGAR_SENDER: '10004346',
+  // Phase 5: production media must use the private MinIO adapter.
+  MEDIA_DRIVER: 'minio',
+  MINIO_ENDPOINT: 'minio',
+  MINIO_ACCESS_KEY: 'production-access-key',
+  MINIO_SECRET_KEY: 'production-secret-key',
 }
 
 describe('environment configuration', () => {
@@ -60,6 +65,11 @@ describe('environment configuration', () => {
     } catch (error) {
       expect((error as Error).message).not.toContain(FAKE)
     }
+  })
+
+  it('rejects the in-memory media adapter and missing MinIO credentials in production', () => {
+    expect(() => parseConfig({ ...validProduction, MEDIA_DRIVER: 'memory' })).toThrow(ConfigurationError)
+    expect(() => parseConfig({ ...validProduction, MINIO_ENDPOINT: undefined })).toThrow(ConfigurationError)
   })
 
   it('rejects debug logging and the mock SMS provider in production', () => {

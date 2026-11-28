@@ -69,7 +69,8 @@
     "skipToContent": "Skip to main content",
     "home": "Home",
     "yourEvents": "My gatherings",
-    "organizer": "Organizer"
+    "organizer": "Organizer",
+    "messages": "Messages"
   },
   "footer": {
     "explore": "Explore",
@@ -101,7 +102,8 @@
     "retry": "Retry",
     "delete": "Delete",
     "edit": "Edit",
-    "back": "Back"
+    "back": "Back",
+    "empty": "Nothing here yet."
   },
   "a11y": {
     "mainContent": "Main content",
@@ -197,7 +199,14 @@
     "emptyBody": "Narrow filters can rule everything out. Remove one and look again.",
     "emptyReset": "Clear filters",
     "pages": "Pagination",
-    "pageOf": "Page {page} of {pages}"
+    "pageOf": "Page {page} of {pages}",
+    "sortActive": "Most active",
+    "allCategories": "All categories",
+    "sortLabels": {
+      "active": "Most active",
+      "popular": "Popular",
+      "newest": "Newest"
+    }
   },
   "event": {
     "breadcrumbEvents": "Gatherings",
@@ -294,7 +303,12 @@
     "emptyReset": "Show all",
     "featuredTitle": "Community of the week",
     "sortMembers": "Most members",
-    "sortEvents": "Most gatherings"
+    "sortEvents": "Most gatherings",
+    "createCta": "Create community",
+    "manageCta": "Manage community",
+    "joinPolicyOpen": "Open to join",
+    "joinPolicyApproval": "Manager approval",
+    "resultCount": "{count} communities"
   },
   "community": {
     "members": "Members",
@@ -311,7 +325,67 @@
     "stats": {
       "members": "Members",
       "events": "Gatherings"
-    }
+    },
+    "deletedUser": "Deleted user",
+    "manager": "Manager",
+    "noCommunity": "No community",
+    "linkEventHint": "Only the event organizer can link it to a published community; community managers have no event rights.",
+    "posts": "Community discussions",
+    "postPlaceholder": "What would you like to share?",
+    "postCta": "Publish post",
+    "posting": "Publishing…",
+    "noPosts": "No posts yet",
+    "noPostsBody": "An active member can start the first conversation.",
+    "comments": "Comments",
+    "commentPlaceholder": "Write a reply…",
+    "commentCta": "Add comment",
+    "react": "Like",
+    "unreact": "Remove like",
+    "report": "Report",
+    "reportTitle": "Report this content",
+    "reportBody": "Your report is visible to platform admins only.",
+    "reportReason": "Reason",
+    "reportDetails": "More detail (optional)",
+    "reportSubmit": "Submit report",
+    "reportThanks": "Report submitted.",
+    "block": "Block author",
+    "unblock": "Unblock",
+    "message": "Message",
+    "manage": "Manage",
+    "pending": "Awaiting approval",
+    "leaveCta": "Leave community",
+    "joinPending": "Membership request sent",
+    "membersOnly": "Only active members can post.",
+    "moderate": "Moderate",
+    "hidden": "Hidden",
+    "restore": "Restore",
+    "hide": "Hide",
+    "remove": "Remove",
+    "linkEvent": "Link event",
+    "pendingRequests": "Membership requests",
+    "approve": "Approve",
+    "reject": "Reject",
+    "appoint": "Appoint manager",
+    "demote": "Remove manager",
+    "transfer": "Transfer ownership",
+    "membersTitle": "Members",
+    "editTitle": "Edit community",
+    "archive": "Archive community",
+    "archiveConfirm": "Archive this community? Linked events are kept and only their link is cleared.",
+    "cover": "Community image",
+    "uploadCover": "Upload image",
+    "coverUpdated": "Community image updated.",
+    "coverHint": "JPEG, PNG or WebP up to 5 MB.",
+    "saved": "Saved.",
+    "errors.generic": "That action could not be completed.",
+    "errors.manager": "Only this community’s managers may do that.",
+    "errors.member": "You must be an active member.",
+    "errors.blocked": "This interaction is not available.",
+    "errors.lastManager": "The last manager cannot be removed.",
+    "errors.successor": "A sole manager must appoint a successor or archive the community.",
+    "errors.upload": "The image is invalid or too large.",
+    "blocked": "Author blocked",
+    "leaveHint": "Leaving management requires appointing a successor or archiving the community."
   },
   "about": {
     "title": "What Dorehami is for",
@@ -583,7 +657,8 @@
       "provider": "The SMS could not be sent; please retry.",
       "phone": "Enter a valid phone number.",
       "generic": "Something went wrong; please retry."
-    }
+    },
+    "loginCta": "Sign in"
   },
   "organizer": {
     "title": "Organizer",
@@ -679,5 +754,45 @@
     "status": "Status",
     "signIn": "Sign in to see your registrations.",
     "cancelConfirm": "Your registration is cancelled and the seat is released."
+  },
+  "messages": {
+    "title": "Messages",
+    "lead": "Your private conversations.",
+    "empty": "No conversations yet",
+    "emptyBody": "A conversation starts when you share context with someone: membership of the same community or registration for the same event.",
+    "select": "Choose a conversation.",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "sending": "Sending…",
+    "loginRequired": "Sign in to see your messages.",
+    "noContext": "You need a shared community or event to start a conversation.",
+    "blocked": "Messages cannot be sent while a block is in place.",
+    "started": "Conversation started.",
+    "noMessages": "No messages in this conversation yet.",
+    "selectBody": "Choose a conversation from the list to read it."
+  },
+  "createCommunity": {
+    "title": "Create a community",
+    "lead": "Start a community and keep it alive with events and conversations.",
+    "name": "Community name",
+    "description": "Description",
+    "city": "City",
+    "categories": "Categories",
+    "joinPolicy": "Join policy",
+    "submit": "Create and publish",
+    "submitting": "Creating…",
+    "loginRequired": "Sign in to create a community.",
+    "error": "The community could not be created. Check the name and description."
+  },
+  "report": {
+    "reasons": {
+      "spam": "Spam",
+      "harassment": "Harassment",
+      "hate": "Hate",
+      "violence": "Violence",
+      "sexual": "Sexual content",
+      "misinformation": "Misinformation",
+      "other": "Other"
+    }
   }
 }

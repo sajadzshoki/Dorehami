@@ -53,3 +53,17 @@ marked where verification is still outstanding:
 **Not yet addressed (unchanged, scheduled):** authentication, authorization,
 rate limiting, CSRF, session handling — all Phase 3+; nothing in Phase 1 exposes
 a product surface.
+
+## Phase 5 verification note
+
+The community/social slice is covered by `communities.test.ts`,
+`social-privacy.test.ts`, `media.test.ts` and `media-validation.test.ts` (75
+integration tests total). T-04: every community/post/comment/reaction/member route
+re-resolves membership and role server-side; foreign ids answer `404`. T-07: a
+non-participant reading a conversation gets `404`, admins have no DM read route,
+and notifications carry only the conversation id. T-12: SVG, spoofed MIME,
+oversized and non-manager uploads are rejected; bytes are sniffed, keys are
+server-generated, the bucket is private, signed URLs expire, and the content route
+re-checks visibility. T-14: reports are rate-limited (10/day), deduplicated, and
+accepted only for visible targets. **Gap, not waived:** no live MinIO bucket-policy
+test (no Docker daemon) and no AV scan; both stay open for deployment.

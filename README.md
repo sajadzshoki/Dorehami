@@ -4,7 +4,7 @@
 
 Dorehami is a bilingual (Persian/English) event-discovery and community platform. It combines two equal pillars: **event discovery & participation** and **community discovery & engagement**. It is not merely an event-listing website.
 
-> **Current phase: Phase 4 — events, discovery and registration.** The repository contains the technical foundation, phone-OTP identity, and the event slice: organizer activation, event/series/occurrence CRUD, public discovery and calendar, transactional registration and cancellation, attendee privacy, ICS export and API-driven Persian-first UI. Communities, messaging, media uploads and push are later phases. Image build and deployment execution are still pending a Docker-capable host; see [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
+> **Current phase: Phase 5 — communities, social interactions, messaging and media.** The repository contains the technical foundation, phone-OTP identity, the event slice (organizer activation, discovery/calendar, transactional registration, ICS) and the community slice: community lifecycle and review, memberships and manager roles, posts/comments/reactions with moderation, blocking, shared-context direct messages, reports with an admin queue, and content-sniffed image uploads. The UI is API-driven and Persian-first. Push notifications, admin queue screens, deployment execution and a live MinIO verification are still pending; see [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
 
 ```bash
 corepack enable && pnpm install --frozen-lockfile

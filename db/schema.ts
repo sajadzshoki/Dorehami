@@ -13,7 +13,8 @@
  *
  * Phase 4 adds the event slice: organizer profiles, events, series,
  * materialized occurrences, category tags, registrations and notifications.
- * Communities, posts, messages and media assets stay out until Phase 5.
+ * Phase 5 adds communities, memberships, posts/comments/reactions, direct
+ * messaging, blocking, reports and private media metadata.
  */
 import { sql } from 'drizzle-orm'
 import {
@@ -304,6 +305,173 @@ export const organizerProfiles = pgTable(
   ],
 )
 
+/* ------------------------------------------------------------ communities --- */
+
+export const COMMUNITY_STATUSES = ['draft', 'pending_review', 'published', 'rejected', 'suspended', 'archived'] as const
+export type CommunityStatus = (typeof COMMUNITY_STATUSES)[number]
+export const COMMUNITY_JOIN_POLICIES = ['open', 'approval'] as const
+export type CommunityJoinPolicy = (typeof COMMUNITY_JOIN_POLICIES)[number]
+export const COMMUNITY_ROLES = ['member', 'manager'] as const
+export type CommunityRole = (typeof COMMUNITY_ROLES)[number]
+export const MEMBERSHIP_STATUSES = ['pending', 'active', 'left', 'rejected', 'removed'] as const
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
+export const CONTENT_STATUSES = ['published', 'hidden', 'removed'] as const
+export type ContentStatus = (typeof CONTENT_STATUSES)[number]
+
+export const communities = pgTable(
+  'communities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    founderId: uuid('founder_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    cityId: uuid('city_id').references(() => cities.id, { onDelete: 'set null' }),
+    joinPolicy: text('join_policy').$type<CommunityJoinPolicy>().notNull().default('open'),
+    publicationStatus: text('publication_status').$type<CommunityStatus>().notNull().default('draft'),
+    slug: text('slug').notNull().unique(),
+    /** Normalized name + description (ADR-0010). */
+    searchText: text('search_text').notNull().default(''),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('communities_status_check', inList('publication_status', COMMUNITY_STATUSES)),
+    check('communities_join_policy_check', inList('join_policy', COMMUNITY_JOIN_POLICIES)),
+    check('communities_name_len', sql`char_length(${table.name}) between 2 and 80`),
+    check('communities_description_len', sql`char_length(${table.description}) between 10 and 2000`),
+    index('communities_status_idx').on(table.publicationStatus, table.publishedAt),
+    index('communities_city_idx').on(table.cityId),
+    index('communities_founder_idx').on(table.founderId),
+  ],
+)
+
+export const communityCategories = pgTable(
+  'community_categories',
+  {
+    communityId: uuid('community_id')
+      .notNull()
+      .references(() => communities.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.communityId, table.categoryId] }),
+    index('community_categories_category_idx').on(table.categoryId),
+  ],
+)
+
+export const communityMemberships = pgTable(
+  'community_memberships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    communityId: uuid('community_id')
+      .notNull()
+      .references(() => communities.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<CommunityRole>().notNull().default('member'),
+    status: text('status').$type<MembershipStatus>().notNull().default('pending'),
+    joinedAt: timestamp('joined_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('community_memberships_user_unique').on(table.communityId, table.userId),
+    check('community_memberships_role_check', inList('role', COMMUNITY_ROLES)),
+    check('community_memberships_status_check', inList('status', MEMBERSHIP_STATUSES)),
+    index('community_memberships_user_idx').on(table.userId, table.status),
+    index('community_memberships_community_idx').on(table.communityId, table.status),
+  ],
+)
+
+export const communityPosts = pgTable(
+  'community_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    communityId: uuid('community_id')
+      .notNull()
+      .references(() => communities.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    status: text('status').$type<ContentStatus>().notNull().default('published'),
+    /** Why a moderator acted; never public. */
+    moderationReason: text('moderation_reason'),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('community_posts_status_check', inList('status', CONTENT_STATUSES)),
+    check('community_posts_body_len', sql`char_length(${table.body}) between 1 and 5000`),
+    index('community_posts_feed_idx').on(table.communityId, table.status, table.createdAt),
+    index('community_posts_author_idx').on(table.authorId),
+  ],
+)
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** One level of nesting (DOMAIN-MODEL §6). */
+    parentCommentId: uuid('parent_comment_id'),
+    body: text('body').notNull(),
+    status: text('status').$type<ContentStatus>().notNull().default('published'),
+    moderationReason: text('moderation_reason'),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('comments_status_check', inList('status', CONTENT_STATUSES)),
+    check('comments_body_len', sql`char_length(${table.body}) between 1 and 2000`),
+    index('comments_post_idx').on(table.postId, table.status, table.createdAt),
+    index('comments_author_idx').on(table.authorId),
+  ],
+)
+
+export const reactions = pgTable(
+  'reactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    postId: uuid('post_id').references(() => communityPosts.id, { onDelete: 'cascade' }),
+    commentId: uuid('comment_id').references(() => comments.id, { onDelete: 'cascade' }),
+    type: text('type').notNull().default('like'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('reactions_type_check', sql`${table.type} in ('like')`),
+    check(
+      'reactions_exactly_one_target',
+      sql`((${table.postId} is not null)::int + (${table.commentId} is not null)::int) = 1`,
+    ),
+    uniqueIndex('reactions_post_unique')
+      .on(table.userId, table.postId)
+      .where(sql`${table.postId} is not null`),
+    uniqueIndex('reactions_comment_unique')
+      .on(table.userId, table.commentId)
+      .where(sql`${table.commentId} is not null`),
+    index('reactions_post_idx').on(table.postId),
+    index('reactions_comment_idx').on(table.commentId),
+  ],
+)
+
 export const events = pgTable(
   'events',
   {
@@ -315,6 +483,8 @@ export const events = pgTable(
     description: text('description').notNull(),
     format: text('format').$type<EventFormat>().notNull().default('in_person'),
     cityId: uuid('city_id').references(() => cities.id, { onDelete: 'set null' }),
+    /** Optional link; archiving the community sets this null without touching the event. */
+    communityId: uuid('community_id').references(() => communities.id, { onDelete: 'set null' }),
     venueText: text('venue_text'),
     /** Protected: revealed only to the organizer and confirmed registrants. */
     onlineUrl: text('online_url'),
@@ -340,6 +510,7 @@ export const events = pgTable(
     index('events_organizer_idx').on(table.organizerId),
     index('events_status_idx').on(table.publicationStatus, table.publishedAt),
     index('events_city_idx').on(table.cityId),
+    index('events_community_idx').on(table.communityId),
   ],
 )
 
@@ -466,6 +637,157 @@ export const notifications = pgTable(
   (table) => [index('notifications_user_idx').on(table.userId, table.readAt, table.createdAt)],
 )
 
+/* ------------------------------------------------------- messaging/blocks --- */
+
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    blockerId: uuid('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_blocks_pair_unique').on(table.blockerId, table.blockedId),
+    check('user_blocks_distinct_check', sql`${table.blockerId} <> ${table.blockedId}`),
+    index('user_blocks_blocked_idx').on(table.blockedId),
+  ],
+)
+
+export const directConversations = pgTable(
+  'direct_conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Ordered pair: participant_a_id < participant_b_id (enforced by service). */
+    participantAId: uuid('participant_a_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    participantBId: uuid('participant_b_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('direct_conversations_pair_unique').on(table.participantAId, table.participantBId),
+    check('direct_conversations_distinct_check', sql`${table.participantAId} <> ${table.participantBId}`),
+    index('direct_conversations_b_idx').on(table.participantBId),
+  ],
+)
+
+export const directMessages = pgTable(
+  'direct_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => directConversations.id, { onDelete: 'cascade' }),
+    senderId: uuid('sender_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('direct_messages_body_len', sql`char_length(${table.body}) between 1 and 2000`),
+    index('direct_messages_conversation_idx').on(table.conversationId, table.createdAt),
+    index('direct_messages_sender_idx').on(table.senderId),
+  ],
+)
+
+/* ---------------------------------------------------------------- reports --- */
+
+export const REPORT_TARGET_TYPES = ['community', 'post', 'comment', 'event', 'user', 'message'] as const
+export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number]
+export const REPORT_STATUSES = ['open', 'under_review', 'resolved_action_taken', 'resolved_no_action'] as const
+export type ReportStatus = (typeof REPORT_STATUSES)[number]
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'violence', 'sexual', 'misinformation', 'other'] as const
+export type ReportReason = (typeof REPORT_REASONS)[number]
+
+/**
+ * One report row. `target_type` + `target_id` is a deliberate, validated
+ * relationship rather than six nullable FKs: the service resolves the target
+ * and checks the reporter may see it before inserting, and admin reads are
+ * scoped by type. The divergence from ERD's "explicit nullable FKs" is recorded
+ * in ERD §5.
+ */
+export const contentReports = pgTable(
+  'content_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reporterId: uuid('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetType: text('target_type').$type<ReportTargetType>().notNull(),
+    targetId: uuid('target_id').notNull(),
+    reason: text('reason').$type<ReportReason>().notNull(),
+    details: text('details'),
+    status: text('status').$type<ReportStatus>().notNull().default('open'),
+    handledBy: uuid('handled_by').references(() => users.id, { onDelete: 'set null' }),
+    handledAt: timestamp('handled_at', { withTimezone: true }),
+    resolutionNote: text('resolution_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('content_reports_target_check', inList('target_type', REPORT_TARGET_TYPES)),
+    check('content_reports_status_check', inList('status', REPORT_STATUSES)),
+    check('content_reports_reason_check', inList('reason', REPORT_REASONS)),
+    check('content_reports_details_len', sql`${table.details} is null or char_length(${table.details}) <= 1000`),
+    index('content_reports_status_idx').on(table.status, table.createdAt),
+    index('content_reports_target_idx').on(table.targetType, table.targetId),
+    index('content_reports_reporter_idx').on(table.reporterId),
+  ],
+)
+
+/* ------------------------------------------------------------------ media --- */
+
+export const MEDIA_STATUSES = ['active', 'deleted'] as const
+export type MediaStatus = (typeof MEDIA_STATUSES)[number]
+export const MEDIA_PURPOSES = ['community_cover', 'event_cover', 'avatar', 'attachment'] as const
+export type MediaPurpose = (typeof MEDIA_PURPOSES)[number]
+
+export const mediaAssets = pgTable(
+  'media_assets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    uploaderId: uuid('uploader_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bucket: text('bucket').notNull(),
+    /** Server-generated, opaque object key; never a user filename. */
+    objectKey: text('object_key').notNull().unique(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    purpose: text('purpose').$type<MediaPurpose>().notNull().default('attachment'),
+    status: text('status').$type<MediaStatus>().notNull().default('active'),
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+    communityId: uuid('community_id').references(() => communities.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('media_assets_status_check', inList('status', MEDIA_STATUSES)),
+    check('media_assets_purpose_check', inList('purpose', MEDIA_PURPOSES)),
+    check('media_assets_size_check', sql`${table.sizeBytes} > 0`),
+    check(
+      'media_assets_owner_check',
+      sql`((${table.eventId} is not null)::int + (${table.communityId} is not null)::int) <= 1`,
+    ),
+    index('media_assets_event_idx').on(table.eventId),
+    index('media_assets_community_idx').on(table.communityId),
+    index('media_assets_uploader_idx').on(table.uploaderId),
+  ],
+)
+
 export const schema = {
   users,
   cities,
@@ -483,4 +805,15 @@ export const schema = {
   eventCategories,
   eventRegistrations,
   notifications,
+  communities,
+  communityCategories,
+  communityMemberships,
+  communityPosts,
+  comments,
+  reactions,
+  userBlocks,
+  directConversations,
+  directMessages,
+  contentReports,
+  mediaAssets,
 } as const

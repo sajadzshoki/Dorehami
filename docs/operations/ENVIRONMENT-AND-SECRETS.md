@@ -32,7 +32,7 @@ fails honestly instead of silently using the mock.
 | `OTP_MAX_PER_PHONE_PER_HOUR`, `OTP_MAX_PER_IP_PER_HOUR` | OTP request budget per phone / per IP within the rate window (defaults 5 / 20) | no | low | defaults used; exceeding them → `429 RATE_LIMITED` (or `OTP_COOLDOWN` for the resend window) |
 | `RATE_LIMIT_WINDOW_SECONDS` | Window for OTP and password-login limits (60–86400, default 3600) | no | low | default used |
 | `SESSION_IDLE_DAYS`, `SESSION_ABSOLUTE_DAYS` | Sliding idle and absolute session lifetimes (defaults 30 / 90) | no | low | defaults used; idle must not exceed absolute (production validation) |
-| `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_MEDIA`, `MINIO_BUCKET_PUBLIC` | Object storage (ADR-0011) | yes (media features) | keys **secret** | boot fails in prod; uploads disabled with honest error in dev |
+| `MEDIA_DRIVER`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | Object storage (ADR-0011); `MEDIA_DRIVER` must be `minio` in production (`memory` is rejected at boot) | yes (media features) | keys **secret** | boot fails in prod without the MinIO settings; uploads answer an honest error in dev |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (Phase 6) | push feature only | private key **secret** | push disabled (feature-flagged off), rest of app unaffected |
 | `AUDIT/LOG_LEVEL` (`LOG_LEVEL`) | Log verbosity | no | low | default `info`; `debug` forbidden in production |
 | `DEFAULT_LOCALE` | Entry-locale default (D-09) | no | low | `fa` default |
