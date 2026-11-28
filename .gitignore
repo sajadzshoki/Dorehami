@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+.nuxt/
+.output/
+dist/
+coverage/
+
+# local env & secrets — never commit
+.env
+.env.*
+!.env.example
+!.env.compose.example
+*.pem
+*.key
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# image-check scratch artifacts
+.image-scan/
+.image-scan.tar

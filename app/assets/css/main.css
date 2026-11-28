@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/* Phase 1 scaffold styling only. The design system (tokens, dark mode,
+   typography, RTL layout) is Phase 2 scope — do not grow this file yet. */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}

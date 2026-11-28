@@ -35,3 +35,21 @@ Method: asset/actor/path analysis per feature area; severity = likelihood × imp
 - SMS delivery itself (SIM swap, interception) is an inherent OTP weakness: mitigated partially by optional password + session controls; passkeys/WebAuthn are post-MVP candidates (recorded, not promised).
 - Privacy/legal retention periods (reports, audit, deleted content) need legal validation (D-06) before Phase 8 sign-off.
 - Severity assumes an internet-facing production VPS; re-score after Phase 1 deployment design.
+
+## Phase 1 implementation notes (2026-11-28)
+
+Controls that now exist in code, mapped to the threats above — and honestly
+marked where verification is still outstanding:
+
+| Threat | Implemented control | Verified |
+|---|---|---|
+| T-08/T-16 log leakage | `server/utils/logger.ts` pino with explicit redaction paths (authorization, cookie, password, token, secret, otp, phone, databaseUrl/DATABASE_URL) | unit test asserts redaction |
+| T-19 secret exposure | `pnpm scan:secrets` credential-shape scan over tracked + untracked files; `.env.example` dummy values; Dockerfile copies no `.env`; CI image layer scan | repository scan green; image scan pending (no daemon) |
+| T-20 misconfiguration | `server/utils/config.ts` single validated boundary; production boot exits 1 naming the variable; `SMS_PROVIDER=mock` and `LOG_LEVEL=debug` rejected in production | verified by starting the production server without config |
+| T-22 fabricated success in prod | Production-mode mock-provider rejection exists at the config layer, so no provider can silently fall back to a mock in production | verified at config level; the OTP path itself is Phase 3 |
+| T-24 image/workflow | Non-root runtime, read-only rootfs and dropped capabilities in `compose.prod.yaml`, no secrets in layers, digest-pinned deployment (`@${APP_IMAGE_DIGEST}`) | static checks only; runtime assertions pending CI |
+| T-23 supply chain | pnpm 12 frozen-lockfile verification, `minimumReleaseAge` policy, explicit `allowBuilds` allow-list (only `esbuild`, `vue-demi`) | verified during E-2 (an hours-old `eslint` release was correctly refused) |
+
+**Not yet addressed (unchanged, scheduled):** authentication, authorization,
+rate limiting, CSRF, session handling — all Phase 3+; nothing in Phase 1 exposes
+a product surface.

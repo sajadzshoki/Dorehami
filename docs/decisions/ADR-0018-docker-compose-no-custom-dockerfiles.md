@@ -44,3 +44,36 @@ Rejected for MVP: another platform/supply chain to pin and learn, with no demons
 
 ## Consequences
 The packaging risk from Phase 0.1 (unproven Dockerfile-less assembly as the only permitted path) is retired: Phase 1 may use the standard, simplest reliable workflow, with the alternative kept honest by identical criteria. Costs accepted: the Dockerfile becomes maintained production code (review, pinning, secret hygiene), and E-1 evidence must be written back into this ADR before Phase 2 begins (Phase 1 exit gate).
+
+## Phase 1 — E-1 result (2026-11-28)
+
+**Outcome: Option C adopted.** A conventional four-stage Dockerfile
+(`deps → build → prod-deps → runtime`) is committed at the repository root. Option
+A is not used: expressing the same four stages without a Dockerfile requires a
+registry round-trip and hand-composed layers, i.e. more machinery for an equal
+result, which contradicts the founder's "simplest reliable, maintainable
+workflow" preference. Option B is not used.
+
+**Verified on the Phase 1 host:** base images on exact versions (no `:latest`),
+numeric non-root `USER`, `HEALTHCHECK`, `--frozen-lockfile`, production-only
+dependency install, no `.env`/secret copied into any stage — all enforced by
+`pnpm image:check` (static tier) and by the layer-scan tier in CI.
+
+**Not verified on the Phase 1 host:** the image was **not** built or started.
+There is no Docker daemon, no container runtime, and no access to Docker Hub or
+GHCR from that host; inventing a build result or an image digest would be false
+evidence. The build, two-build reproducibility comparison, non-root runtime
+assertion, health endpoint and layer scan are scripted in
+`scripts/image-check.ts` and were intended to run in a CI `image` job — that
+workflow **could not be committed** because the session's GitHub token lacks
+`workflows` permission (see PROJECT-STATUS §6). **E-1 is therefore "implemented, runtime-verification
+pending in CI"**, and no production deployment may claim image verification until
+that job is green.
+
+**Digest pinning:** tags are pinned exactly today; the digest for each base image
+and for the app image must be captured on a networked host before first
+deployment (procedure in `docs/operations/IMAGE-WORKFLOW.md` §3). No digest is
+written into this repository, because none could be obtained.
+
+**Rollback by digest** is expressed in `compose.prod.yaml` (`@${APP_IMAGE_DIGEST}`)
+and remains a deployment-phase drill (AC-P1 11), not a Phase 1 result.

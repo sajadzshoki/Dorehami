@@ -1,0 +1,57 @@
+{
+  "name": "dorehami",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "node scripts/prepare.mjs",
+    "typecheck": "nuxt typecheck && tsc -p tsconfig.tooling.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:all": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:status": "node --import tsx scripts/db-status.ts",
+    "db:check": "drizzle-kit check",
+    "config:check": "node --import tsx scripts/config-check.ts",
+    "scan:secrets": "node --import tsx scripts/secret-scan.ts",
+    "verify": "pnpm check && pnpm test:integration",
+    "image:check": "node --import tsx scripts/image-check.ts --static-only",
+    "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build"
+  },
+  "dependencies": {
+    "@nuxt/ui": "4.13.1",
+    "drizzle-orm": "0.45.4",
+    "nuxt": "4.7.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "vue": "3.5.46",
+    "vue-router": "5.5.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "1.17.0",
+    "@types/node": "24.9.2",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.9",
+    "pino-pretty": "13.2.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.3.14"
+  }
+}

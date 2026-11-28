@@ -1,0 +1,10 @@
+packages:
+  - .
+
+# pnpm >= 12 requires explicit approval for dependency build scripts (supply-chain safety).
+# Only these packages legitimately need to run install scripts:
+#   esbuild      - downloads/links its platform binary
+#   vue-demi     - selects the Vue 3 build
+allowBuilds:
+  esbuild: true
+  vue-demi: true

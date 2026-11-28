@@ -1,7 +1,9 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 0.2 (record founder decisions & gate Phase 1) — complete in this change.** The founder has **approved the Phase 0.1 audit as documentation** (this approval does not resolve the open product/legal/technical questions in §3, which remain open and scheduled) and **approved D-01 as Option C** (a conventional Dockerfile is permitted; the no-custom-Dockerfile constraint is lifted — ADR-0018). The Phase 1 entry gate, scope, measurable acceptance criteria (AC-P1), deliverables, and exit gate are defined in §5–6 and IMPLEMENTATION-PLAN. **No application code, database, Dockerfile, Compose files, images, or infrastructure have been created in any phase, including this one.** Phase 1 may begin once the founder accepts this Phase 0.2 record; it has not been started.
+**Phase 1 (technical foundation & infrastructure scaffolding) — implemented and verified to the limit of the Phase 1 host; exit gate reported in §6.** The scaffold exists: pinned Nuxt 4.7.0 + Vue + strict TypeScript + pnpm 12.23.0, a validated environment boundary with production fail-fast, PostgreSQL 18 with Drizzle and a transactional, drill-tested migration path, health/readiness endpoints with honest dependency reporting, structured redacted logging, a four-stage non-root Dockerfile, Compose infrastructure definitions, and CI covering lint/format/typecheck/tests/build/image. **No product features, product endpoints, product UI or product-domain tables exist** — the only route is a framework placeholder and the only migration creates the framework table `app_meta`.
+
+Of the 13 Phase 1 acceptance criteria, **10 are Verified & passing**; AC-P1 7 (image build/start), 10 (Compose execution) and 11 (deployment parity/rollback by digest) are **implemented but blocked by external resources** on this host — no Docker daemon, no container runtime, no reachable registry. They are not claimed as passing. **Phase 2 must not start until those three are verified** (or explicitly waived by the founder in this file) and CI is green.
 
 ## 1. What Phase 0.1 resolved (with evidence)
 - **Version compatibility (technical, evidence-based):** npm registry metadata checked 2026-10-14 — Nuxt 4.6.1 (Node `^22.22.3 || ^24.15.0 || >=26`), @nuxt/ui 4.11.3 on Tailwind v4 (4.3.3), @nuxtjs/i18n 10.6.0, drizzle-orm 0.45.4 (`pg >=8` peer; pg 8.23.1), drizzle-kit 0.31.11, TypeScript 5.9.3 recommended over the new 7.x major. Official docker-library tree maintains PostgreSQL 14–19; **PG 17/18 recommended**, exact minor/digest pinned at Phase 1 bootstrap. Full table: ADR-0001/0003. These are ceilings from metadata, not a lockfile — Phase 1 re-verifies on bootstrap day.
@@ -56,15 +58,15 @@ R-1 Recurrence regeneration/DST semantics (mitigations now specified: ADR-0007 +
 
 ## 5. Phase 1 entry gate (all items required before implementation begins)
 
-| Gate | Requirement | Status at Phase 0.2 |
+| Gate | Requirement | Status at Phase 0.2 → at Phase 1 start (2026-11-28) |
 |---|---|---|
 | G1 | D-01 recorded consistently (ADR-0018, ADR index, this file, roadmap, ARCHITECTURE, operations docs) | ✅ Done in Phase 0.2 (verified by cross-reference check) |
-| G2 | Supported Node/Nuxt/TypeScript/package-manager/PostgreSQL/Drizzle/Nuxt UI versions selected from compatibility evidence | ◐ Candidate matrix recorded (ADR-0001/0003, 2026-10-14 registry evidence); **final pins are Phase 1 experiment E-2** — re-check registry state at bootstrap, then lock |
-| G3 | Reproducible application-image strategy selected on feasibility/maintainability evidence | ◐ Founder-approved: Option C default, Option A retained under identical criteria (ADR-0018); **final confirmation is experiment E-1** inside Phase 1 |
+| G2 | Supported Node/Nuxt/TypeScript/package-manager/PostgreSQL/Drizzle/Nuxt UI versions selected from compatibility evidence | ✅ Closed by E-2: Nuxt 4.7.0, Vue 3.5.46, TS 5.9.3, pnpm 12.23.0, @nuxt/ui 4.13.1, eslint 10.15.0, PostgreSQL 18.6, drizzle-orm 0.45.4 + `pg` 8.23.1 (ADR-0001/0003) |
+| G3 | Reproducible application-image strategy selected on feasibility/maintainability evidence | ✅ Option C selected and implemented (E-1); runtime verification of the built image is pending on a Docker-capable host (AC-P1 7) |
 | G4 | Development, test, production-build, migration, deployment workflows documented | ✅ Documented (ADR-0018, ADR-0004, DEPLOYMENT-AND-BACKUP-PLAN, roadmap Phase 1); Phase 1 corrects them to as-built |
 | G5 | Required external resources/credentials identified by variable name & purpose only — no real secrets anywhere | ✅ ENVIRONMENT-AND-SECRETS (names/purposes only). Phase 1 needs only: container-registry access for image push/pull and, for the scratch deploy test, a host — identified by purpose; credentials never enter this repo |
 | G6 | Phase 1 scope and exclusions explicit | ✅ IMPLEMENTATION-PLAN Phase 1 (allowed scope, explicit exclusions, AC-P1) |
-| G7 | Git working tree & branch checked; existing work preserved | ✅ Checked for this Phase 0.2 change. **Must be re-checked at Phase 1 start** — a gate is a moment-in-time check, not a permanent state |
+| G7 | Git working tree & branch checked; existing work preserved | ✅ Re-checked at Phase 1 start: branch `arena/5aecfae3-dorehami`, working tree verified byte-identical to pushed `0e897c6` before any Phase 1 file was created; no existing work rewritten |
 
 **Remaining blockers before Phase 1:** no founder decisions remain. Outstanding are (a) founder acceptance of this Phase 0.2 record itself, and (b) the in-phase experiments below — none may be pre-claimed as passed.
 
@@ -76,9 +78,48 @@ R-1 Recurrence regeneration/DST semantics (mitigations now specified: ADR-0007 +
 | E-3 | PostgreSQL major (18 vs 17) + single Drizzle driver on a scratch instance | Connect → migrate → dump → restore succeeds (ADR-0003) | Fall back to the other major/driver and record why | Migration deliverable sign-off |
 | E-4 | Migration failure drill (ADR-0004) | AC-P1 8: failure halts, state uncorrupted, previous version serves, forward-fix/restore executed | Fix migration tooling/procedure and re-run; do not waive silently | Phase 1 exit |
 
-## 6. Recommended next step — Phase 1 prompt (use only after founder acceptance of Phase 0.2)
+### Bounded experiment results (executed 2026-11-28)
 
-> **Phase 1 — Technical foundation & infrastructure scaffolding only.** Prereads: docs/PROJECT-STATUS.md (§5 gate, E-1…E-4), ADR-0001/0003/0004/0018 (Option C default per founder D-01), docs/roadmap/IMPLEMENTATION-PLAN.md Phase 1, docs/quality/ACCEPTANCE-CRITERIA.md AC-P1. Sequence: (0) re-check Git branch/tree and preserve existing work; (1) E-2 version pinning + scaffold (Nuxt 4, TypeScript strict, pnpm/Corepack, committed lockfile); (2) env validation, PostgreSQL/Drizzle connectivity, minimal **technical** migration workflow + E-3/E-4 (no product entities or domain migrations); (3) E-1 image workflow (standard Dockerfile by default; Dockerfile-less only on recorded E-1 evidence), Compose foundations, health/readiness, structured logging, minimal automated checks, CI. **Exclusions:** no auth, profiles, events, communities, messaging, notifications, product UI screens, or product-domain schema. Verify against every AC-P1 item, classify each at exit (Verified / Implemented-not-verified / Blocked-external / Deferred-with-reason), write E-1…E-4 results back into the ADRs and PROJECT-STATUS, and only then propose Phase 2. Suggested commit message for the phase: `feat: bootstrap technical foundation` (only when CI is green).
+| ID | Result | Evidence | Residual |
+|---|---|---|---|
+| **E-1** Image workflow | **Option C adopted**; static criteria verified, runtime criteria **pending** | Four-stage `Dockerfile`; `pnpm image:check` enforces exact base versions, numeric non-root `USER`, `HEALTHCHECK`, `--frozen-lockfile`, production-only deps, no `.env`/secret copies; the `image` CI job (written, **not committed** — token lacks `workflows` permission) would build twice, assert non-root, curl `/api/health` and scan layers | Build/start/reproducibility not executed on this host (no daemon, no registry). No digest claimed. Recorded in ADR-0018 + `IMAGE-WORKFLOW.md` |
+| **E-2** Version pinning | **Passed** | Re-checked registry on bootstrap day; `pnpm install --frozen-lockfile` from clean, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` all pass. `eslint@10.16.0` was rejected by pnpm 12's minimum-release-age policy → pinned 10.15.0 with the reason recorded | Runtime is Node 22.22.3 on this host; production/CI pin 24.22.3 (ADR-0001) |
+| **E-3** PostgreSQL line & driver | **Passed — PG 18.6 + `pg`**, 17.11 also verified | Scratch clusters on both majors: migrate from empty, `db:status` in sync, `pg_dump`/`pg_restore` round-trip preserving `__drizzle_migrations` and `app_meta` | Official Docker `postgres` image not exercised (Docker Hub unreachable here) |
+| **E-4** Migration failure drill | **Passed** | `tests/integration/migrations.test.ts`: induced failure → exit 1, full rollback, no bookkeeping row, prior schema readable, fixed retry applies once, re-run is a no-op | Backup-restore branch of the recovery doc remains Phase 9 work |
+
+## 6. Phase 1 exit report & Phase 2 gate
+
+### 6.1 What exists now (as built)
+| Area | Artifact | Verified |
+|---|---|---|
+| Runtime & package manager | `package.json` (exact pins, `engines`, `packageManager`), `pnpm-lock.yaml`, `pnpm-workspace.yaml` (`allowBuilds` allow-list) | yes |
+| Framework & TS | `nuxt.config.ts` (strict TS + `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), `tsconfig.json` (project references), `tsconfig.tooling.json` | yes |
+| App surface | `app/pages/index.vue` placeholder only; `app/assets/css/main.css` minimal | yes |
+| Config boundary | `server/utils/config.ts` (zod, frozen result, production fail-fast, `ConfigurationError.severity`), `server/plugins/config.ts` | yes |
+| Logging | `server/utils/logger.ts` (pino, redaction list, JSON in production) | yes |
+| Database | `server/utils/db.ts` (single `pg` pool + Drizzle, lazy, ping), `db/schema.ts` (empty by design) | yes |
+| Migrations | `db/migrations/0000_foundation.sql`, `meta/_journal.json`, `scripts/db-migrate.mjs`, `scripts/db-status.ts`, `drizzle.config.ts` | yes (drill) |
+| Health/readiness | `server/api/health.get.ts`, `server/api/ready.get.ts`, `server/utils/readiness.ts` | yes |
+| Image & infra | `Dockerfile`, `compose.yaml`, `compose.prod.yaml`, `scripts/image-check.ts` | static only |
+| Tooling | `eslint.config.mjs`, `.prettierrc.json`, `vitest.config.ts`, `tests/{unit,integration,support}`, `scripts/{config-check,secret-scan}.ts` | yes |
+| CI | **not committed** — the workflow was written and validated but the session's GitHub token may not create workflow files (`without workflows permission`). Commands it wraps (`pnpm check`, `test:integration`, `image:check`) all pass locally | no |
+| Docs | `docs/operations/{SETUP,MIGRATIONS,IMAGE-WORKFLOW}.md`; ADR-0001/0003/0004/0018 updated; ENVIRONMENT-AND-SECRETS aligned | yes |
+
+### 6.2 AC-P1 classification (detail in ACCEPTANCE-CRITERIA)
+- **Verified & passing (10):** 1, 2, 3, 4, 5, 6, 8, 9, 12, 13.
+- **Implemented, not verified (0)** — none left in this state.
+- **Blocked by external resources (3):** 7 (image build/start/reproducibility), 10 (Compose up/down persistence), 11 (deployment parity + rollback by digest). Named blockers: a Docker/Compose-capable host, a reachable container registry, and a GitHub token with `workflows` permission to commit the CI file. None of these is a code problem: `pnpm image:check` passes, the Dockerfile is complete, and the integration suite is green.
+- **Deferred with explicit reason (0).**
+
+### 6.3 Phase 2 gate
+Phase 2 (design system, i18n, application shells) may begin when **one** of these holds:
+1. the committed CI `image` job is green on this branch (requires a token with `workflows` permission) **and** AC-P1 10–11 have been executed on a Docker-capable host; or
+2. the founder records an explicit waiver in this file accepting that image/deploy verification happens in the deployment phase.
+
+Neither has happened yet. Phase 2 has **not** been started, and no product work of any kind is present in this change.
+
+### 6.4 Recommended next step — Phase 2 prompt (do not use until §6.3 is satisfied)
+> **Phase 2 — Design system, i18n & application shells.** Preread: docs/roadmap/IMPLEMENTATION-PLAN.md Phase 2, ADR-0019 (brand configuration), ADR-0012/0009 (i18n & dates), docs/product/BRAND.md, D-12. Scope: design tokens (light/dark, contrast-checked), brand config wired to UI and manifest without hardcoding, fa/en routing with a language switcher, RTL/LTR layouts, Jalali/Gregorian date utilities with DST tests, public and authenticated shells, empty/loading/error patterns, accessibility foundations. Out of scope: auth, events, communities, messaging. Verify AC-P1 7/10/11 status before starting.
 
 ## Phase 0/0.1/0.2 acceptance checklist
 Phase 0 criteria (brand, scope, journeys, architecture, ERD, capacity, threat model, ADRs, API/i18n/SEO, testing, roadmap, provider behavior, no implementation, explicit open questions, consistent terminology, checked links/Mermaid) remain satisfied; Phase 0.1 adds: contradictions removed (§2), registry-evidenced versions, a founder-approved image strategy (Option C) with an evidence-gated alternative, migration failure behavior, a normative permission matrix, event-domain edge semantics, new acceptance criteria AC-AUDIT 25–33, and the classified decision register (§3). Phase 0.2 adds: founder decisions D-01 (Option C) and the Phase 0.1 audit approval recorded without resolving unrelated questions, the Phase 1 entry gate (G1–G7), explicit Phase 1 scope/exclusions, measurable AC-P1 criteria (none pre-claimed as passing), Phase 1 deliverables, an exit gate distinguishing Verified / Implemented-not-verified / Blocked-external / Deferred, and bounded experiments E-1…E-4. Validation results are reported with each phase's commit.

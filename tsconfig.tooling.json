@@ -1,0 +1,22 @@
+{
+  // Node-side tooling (scripts, tests, drizzle config) that is NOT part of the
+  // Nuxt app bundle. Checked separately so `pnpm typecheck` covers it too.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "esModuleInterop": true
+  },
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "drizzle.config.ts"]
+}

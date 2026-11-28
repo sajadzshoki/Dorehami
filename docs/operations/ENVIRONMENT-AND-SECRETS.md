@@ -1,13 +1,22 @@
 # Environment & Secrets — Dorehami
 
-Names and behavior only — **no real values anywhere in this repository**. A `.env.example` with dummy placeholders is created in Phase 1. Startup validation: production boot fails fast, naming missing/invalid required variables (never printing values); mock providers are rejected when `NODE_ENV=production`.
+Names and behavior only — **no real values anywhere in this repository**.
+Phase 1 created `.env.example` (names + dummy placeholders) and
+`server/utils/config.ts`, the single validated boundary: no other file reads
+`process.env` for settings. Production boot fails fast, naming missing/invalid
+required variables (never printing values); mock providers are rejected when
+`NODE_ENV=production`. `.env.example` holds only the variables that exist today;
+the remaining rows below are planned and are added when their feature lands.
 
 | Variable | Purpose | Required | Sensitivity | If missing/invalid |
 |---|---|---|---|---|
 | `NODE_ENV` | `development`/`test`/`production` mode switch | yes | low | default `development` locally; Compose sets explicitly |
 | `APP_BASE_URL` | Canonical public origin (links, ICS, canonical URLs) | prod: yes | low | prod boot fails (links/SEO would be wrong) |
-| `DATABASE_URL` | PostgreSQL connection for the app | yes | **secret** | boot fails |
-| `DB_MIGRATION_URL` | Privileged connection for migrations, if separated (Phase 1 decision) | optional | **secret** | migrations unavailable; app still boots |
+| `DATABASE_URL` | PostgreSQL connection for the app and migrations | yes (prod, dev/test once a DB is used) | **secret** | prod boot fails; dev warns and readiness stays 503 |
+| `DATABASE_SSL` | `true` when the database requires TLS | no | low | default `false`; set `true` for managed/hosted PostgreSQL |
+| `DATABASE_SSL_CA_PATH` | Path to a mounted PEM CA bundle (never inline certificate contents) | when private CA | low | connection fails with a TLS error |
+| `DATABASE_POOL_MAX` | Connection-pool size, 1–100 | no | low | default `10`; invalid values fail validation |
+| `DB_MIGRATION_URL` | Privileged connection for migrations, if separated (**open decision**, not implemented) | optional | **secret** | migrations unavailable; app still boots |
 | `SESSION_SECRET` | HMAC/pepper for OTP-code + token hashing | yes | **secret** | boot fails |
 | `SMS_PROVIDER` | `kavenegar` \| `mock` | yes | low | prod boot fails if unset or `mock` |
 | `KAVENEGAR_API_KEY` | Kavenegar credential | when provider=kavenegar | **secret** | prod boot fails; OTP send (dev) returns provider error |

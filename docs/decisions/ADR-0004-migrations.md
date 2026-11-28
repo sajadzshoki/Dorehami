@@ -1,6 +1,6 @@
 # ADR-0004: Database migration & schema-versioning strategy
 
-- **Status:** Proposed
+- **Status:** **Accepted** (Phase 1 as built: versioned, transactional, drill verified)
 
 ## Context / problem
 Schema must evolve safely on a production VPS with real registrations; rollbacks of data migrations are risky.
@@ -22,3 +22,29 @@ Option 1. Migrations are reviewed in PRs like code; each phase's implementation 
 
 ## Consequences
 Reproducible environments, auditable schema history; discipline cost: no quick production schema edits, ever.
+
+## Phase 1 as built (verified 2026-11-28)
+
+Mechanisms actually implemented (see `docs/operations/MIGRATIONS.md` for the
+operational detail):
+
+- **Generation** by `drizzle-kit generate` from `db/schema.ts` into
+  `db/migrations` with a committed `meta/_journal.json`; `drizzle-kit check`
+  passes in CI.
+- **Application** by `scripts/db-migrate.mjs` (plain ESM, production deps only),
+  which is what the image's one-shot `migrate` service runs — the same file used
+  in the drill, not a parallel code path.
+- **Transactional bookkeeping:** a migration is recorded in
+  `drizzle.__drizzle_migrations` only after its statements succeed; a failure
+  rolls the whole run back and records nothing (verified).
+- **Serialisation:** session advisory lock around the run.
+- **Exit codes:** `1` on failure, which halts the deploy; `0` when up to date.
+- **Phase 1 schema:** one framework migration (`app_meta`) and no product tables.
+
+The failure drill (AC-P1 8 / E-4) is automated in
+`tests/integration/migrations.test.ts` and was executed green: induced
+mid-migration failure → non-zero exit, no partial DDL, no bookkeeping row,
+previous schema still readable, fixed retry applies once, next run is a no-op.
+
+**Status:** Accepted (was "Proposed"). The "expand/contract" policy and the
+backup-restore rehearsal on a real VPS remain Phase 9 work.

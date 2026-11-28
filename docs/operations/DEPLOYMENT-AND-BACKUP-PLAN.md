@@ -1,7 +1,22 @@
-# Deployment & Backup Plan — Dorehami (intended; nothing here is implemented in Phase 0)
+# Deployment & Backup Plan — Dorehami (intended design; partially exercised in Phase 1 — see §1.1)
 
 ## 1. Topology (per ADR-0018/0002)
 Single VPS, Docker Compose, official base images pinned by digest, per ADR-0018 as amended by founder decision D-01 (Phase 0.2): the production app image is built with a **conventional multi-stage Dockerfile (default, Option C)** — or, only if Phase 1 experiment E-1 shows it meeting every ADR-0018 criterion with equal-or-lower complexity, the retained Dockerfile-less OCI assembly (Option A). Either way, CI pushes by git SHA and production Compose pulls **by digest**. Fallback Option B (checksum-verified release tarball, bind-mounted read-only) applies only if both C and A fail E-1, with the failures recorded in ADR-0018. Reverse proxy (official Caddy recommended) terminates HTTPS → app → PostgreSQL + MinIO on a private Compose network with named volumes. DB/MinIO ports never published publicly; MinIO console disabled or bound to localhost/VPN only. Bind mounts are a dev-only mechanism and are forbidden for the production app artifact (except as the explicitly recorded Option B fallback).
+
+## 1.1 What Phase 1 actually built and tested
+
+| Element | State after Phase 1 | Where |
+|---|---|---|
+| Application Dockerfile (Option C) | **Implemented**; static checks pass. Image build/start **not yet verified** — no Docker daemon or registry access on the Phase 1 host; no CI job has run it yet (the workflow is written but could not be committed; see `IMAGE-WORKFLOW.md` §2) | `Dockerfile`, `docs/operations/IMAGE-WORKFLOW.md` |
+| Compose infrastructure (PostgreSQL + MinIO) | Implemented; health checks, named volumes, loopback-only published ports. **Not executed here** (no Compose on the Phase 1 host) | `compose.yaml` |
+| Production overlay (digest-pinned app, one-shot migrate, read-only rootfs) | Reference definition, not yet a tested deployment | `compose.prod.yaml` |
+| Migration step with the same image | **Verified without Docker**: the one-shot command is `node scripts/db-migrate.mjs`, exercised directly | `docs/operations/MIGRATIONS.md` |
+| Readiness before traffic | **Verified**: 200 only with DB reachable *and* migrations recorded; 503 when the DB is down | `server/api/ready.get.ts` |
+| Rollback by digest | Designed; requires a registry and remains a deployment-phase drill (AC-P1 11) | `compose.prod.yaml` |
+| Digest pinning of base images | **Open**: tags pinned exactly, digests must be captured on a networked host (procedure documented) | `IMAGE-WORKFLOW.md` §3 |
+
+**No production deployment has been performed**, and none of the above is
+evidence of a working VPS deployment.
 
 ## 2. Environments & configuration
 Local dev (Compose, mock SMS allowed) · optional staging (same topology, fake data, real provider in sandbox/test mode if available) · production (real provider mandatory). All config via env (ENVIRONMENT-AND-SECRETS); startup validation gates deploys; health check endpoint (`/health`, no config values) wired to Compose healthchecks for app (after DB reachable), Postgres (`pg_isready`), MinIO readiness.
