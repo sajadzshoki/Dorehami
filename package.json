@@ -28,7 +28,12 @@
     "scan:secrets": "node --import tsx scripts/secret-scan.ts",
     "verify": "pnpm check && pnpm test:integration",
     "image:check": "node --import tsx scripts/image-check.ts --static-only",
-    "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build",
+    "image:build": "node scripts/image-build.mjs",
+    "image:verify": "node scripts/image-verify.mjs",
+    "image:compare": "node scripts/image-verify.mjs --compare artifacts/image-b",
+    "compose:check": "node scripts/compose-check.mjs",
+    "deploy:drill": "node scripts/deployment-drill.mjs"
   },
   "dependencies": {
     "@nuxt/ui": "4.13.1",
@@ -44,6 +49,8 @@
     "@nuxt/eslint": "1.17.0",
     "@types/node": "24.9.2",
     "@types/pg": "8.23.1",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
     "drizzle-kit": "0.31.11",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.9",
@@ -52,6 +59,7 @@
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.2",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.3.14",
+    "yaml": "2.9.1"
   }
 }

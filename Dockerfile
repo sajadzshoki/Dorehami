@@ -61,7 +61,8 @@ RUN apk add --no-cache curl \
 COPY --from=build --chown=root:root /app/.output ./.output
 COPY --from=prod-deps --chown=root:root /app/node_modules ./node_modules
 COPY --from=build --chown=root:root /app/db/migrations ./db/migrations
-COPY --from=build --chown=root:root /app/scripts ./scripts
+# Only the migration runner: the other scripts are development tooling.
+COPY --from=build --chown=root:root /app/scripts/db-migrate.mjs ./scripts/db-migrate.mjs
 COPY --from=build --chown=root:root /app/package.json ./package.json
 
 USER 10001:10001

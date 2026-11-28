@@ -25,3 +25,6 @@ coverage/
 # image-check scratch artifacts
 .image-scan/
 .image-scan.tar
+
+# generated image artifacts (never committed)
+artifacts/

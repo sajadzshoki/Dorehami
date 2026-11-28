@@ -29,6 +29,8 @@ x-app: &app
   depends_on:
     postgres:
       condition: service_healthy
+  networks:
+    - internal
   read_only: true
   tmpfs:
     - /tmp
@@ -56,12 +58,8 @@ services:
       retries: 4
       start_period: 30s
 
-  postgres:
-    # Production uses the version pinned in compose.yaml; pin the digest here and
-    # in DEPLOYMENT-AND-BACKUP-PLAN before the first real deployment.
-    image: postgres:18.6-alpine
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    ports: !reset []
-    security_opt:
-      - no-new-privileges:true
+  # PostgreSQL is not overridden: the base `compose.yaml` already binds its
+  # published port to 127.0.0.1 only, keeps a named volume and a health check.
+  # (A YAML merge key cannot remove the base `ports` list portably, and YAML
+  # anchors would silently swallow the Compose `!reset` tag — so this overlay
+  # deliberately leaves the service alone rather than pretending to harden it.)

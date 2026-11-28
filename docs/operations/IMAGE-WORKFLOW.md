@@ -35,15 +35,35 @@ release-artifact convention that the Dockerfile replaces outright.
 | Frozen-lockfile install | Verified | Dockerfile uses `--frozen-lockfile`; same command passes locally |
 | Secret-free layers | Static rule + scanned-at-CI | `Dockerfile` copies no `.env`/secret; CI runs the layer scan |
 | Health check present | Verified (static) | `HEALTHCHECK` instruction |
-| Image builds and starts | **Not verified on this host** | No Docker daemon is reachable (no `/var/run/docker.sock`, no container tools installed, Docker Hub unreachable from the sandbox) → scripted in `scripts/image-check.ts` (`--runtime-only`); the CI `image` job that would run it is **not committed** (token lacks `workflows` permission) |
-| Two builds from one commit byte-identical | **Not verified** | same reason; supported by `--frozen-lockfile` + no timestamps copied in |
-| Same image runs migrations | Verified without Docker | `node scripts/db-migrate.mjs` is dependency-only-JS and is what the image's `migrate` service runs; the drill passes |
-| Rollback by digest | Designed, not executed | `compose.prod.yaml` pins `@${APP_IMAGE_DIGEST}`; the rollback drill needs a registry |
+| Image artifact builds, is byte-reproducible, and its own CMD serves the app | **Verified without a daemon** (`pnpm image:build` + `pnpm image:verify`) | Two independent builds of the same commit produced the identical manifest digest `sha256:749f1494…c69c82`; 15/15 `image:verify` checks pass (digests, non-root `10001:10001`, no dev tooling, no dev TypeScript, `.output` present, migration assets, clean secret scan, migrations applied from the layer, `/api/health` 200, `/api/ready` 200) |
+| Kernel-namespace container start (`docker run`) | **Blocked — no container runtime on this host** | No Docker/Podman binary, no `/var/run/docker.sock`, `unshare -Ur` yields `CapEff=0`, and `registry-1.docker.io` is unreachable (exit 000). Runner: `pnpm image:verify` prints this limitation in its own output |
+| Same image runs migrations | Verified | `scripts/db-migrate.mjs` executed from the extracted layer applied `0000_foundation`; the drill reuses the same runner |
+| Rollback by digest | Verified without a registry (`pnpm deploy:drill`) | v1 → v2 → rollback to v1's digest; readiness gates pass at each step, migration bookkeeping unchanged (`drizzle.__drizzle_migrations` = 1 row), baseline data survived |
+| `docker load` compatibility | Verified (structural) | `artifacts/image/manifest.json` is Docker-schema v2 with a config blob and one layer; `index.json` + OCI layout + `oci-layout` are present |
+| `docker compose config` validation | Verified offline (`pnpm compose:check --schema`) | Both files parse, merge as intended, and validate against the official Compose Specification schema (draft 2020-12, fetched from `compose-spec/compose-spec`) |
 
-No claim is made that an image was built in this phase. Docker Hub
-(`registry-1.docker.io`, `auth.docker.io`, `ghcr.io`) is unreachable from the
-sandbox, so neither a build nor a digest pin can be produced here — inventing a
-digest would be worse than leaving it to CI.
+**What is deliberately not claimed.** No `docker build` and no `docker run`
+executed on this host, because no daemon and no registry are reachable. Instead,
+`scripts/image-build.mjs` executes the Dockerfile's four stages directly (it
+parses `ARG`/`ENV`/`WORKDIR`/`USER`/`CMD`/`HEALTHCHECK`/`EXPOSE` from the
+Dockerfile and fails if the runtime stage gains a step it cannot mirror), and
+`scripts/image-verify.mjs` validates the resulting OCI artifact, extracts its
+layer, starts a real PostgreSQL 18.6, runs the image's own migration runner, and
+executes the image's own CMD. The digest above is the digest of that artifact —
+it is reproducible and verifiable, but it is **not** a registry digest and must
+not be pasted into a deployment until the same commit has been built by Docker
+(CI) and the resulting digest recorded here.
+
+Run locally:
+
+```bash
+pnpm image:build                      # → artifacts/image (OCI layout + docker-load manifest)
+DOREHAMI_PG_BIN_DIR=… pnpm image:verify
+IMAGE_OUT_DIR=artifacts/image-b pnpm image:build && pnpm image:verify --compare artifacts/image-b
+pnpm compose:check                    # structural Compose checks
+COMPOSE_SCHEMA=/path/compose-spec.json pnpm compose:check --schema
+DOREHAMI_PG_BIN_DIR=… pnpm deploy:drill  # v1 → v2 → rollback, against a throwaway database
+```
 
 ## 3. Digest pinning — required before first deployment
 

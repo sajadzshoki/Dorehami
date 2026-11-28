@@ -21,11 +21,23 @@ Every command it runs is already verified locally:
 |---|---|---|
 | `verify` | `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build` | all pass |
 | `migrations` | `pnpm test:integration` | 13 tests pass |
-| `image` | `pnpm image:check` (static) then the runtime script | static passes; runtime needs a Docker daemon |
+| `image` | `docker build` ×2, `docker image inspect`, then `scripts/image-check.ts --runtime-only` | **this job is the one that closes the remaining AC-P1 7/10/11 gap**; it has never run |
+| `compose` (added in Phase 2) | `pnpm compose:check --schema` and `docker compose config` | offline checks pass (26); `docker compose config` needs a Docker CLI |
+
+Local evidence that does not need a daemon (run these before pushing):
+
+```bash
+pnpm image:build && pnpm image:verify      # 15 checks incl. reproducibility input
+IMAGE_OUT_DIR=artifacts/image-b pnpm image:build && pnpm image:verify --compare artifacts/image-b
+pnpm compose:check                         # + COMPOSE_SCHEMA=… pnpm compose:check --schema
+DOREHAMI_PG_BIN_DIR=… pnpm deploy:drill    # v1 → v2 → rollback, 16 checks
+pnpm tokens:check && pnpm ui:check         # Phase 2 design-system + shell checks
+```
 
 The `image` job is what closes AC-P1 7 (build ×2, non-root assertion,
-`/api/health`, layer scan). Until it runs, the application image is *implemented*
-but not *verified*.
+`/api/health`, layer scan). Until it runs on a Docker host, the application image
+is verified as an **artifact** but not as a running container — see
+`IMAGE-WORKFLOW.md` §2.
 
 ## The workflow
 
@@ -142,4 +154,9 @@ jobs:
 
       - name: Runtime image checks (non-root, health, layer scan)
         run: DOREHAMI_IMAGE_TAG=dorehami-app:run2 node --import tsx scripts/image-check.ts --runtime-only
+
+      - name: Compose definitions are valid
+        run: |
+          pnpm compose:check
+          docker compose -f compose.yaml -f compose.prod.yaml --env-file .env.ci config --quiet
 ```
