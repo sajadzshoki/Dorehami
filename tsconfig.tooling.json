@@ -18,5 +18,9 @@
     "verbatimModuleSyntax": true,
     "esModuleInterop": true
   },
-  "include": ["scripts/**/*.ts", "tests/**/*.ts", "drizzle.config.ts"]
+  // The integration harness imports the real route modules, and those use the
+  // Nitro auto-imported globals (`defineEventHandler`, cookie helpers, …). The
+  // generated declaration is the same one `nuxt typecheck` uses, so the tests are
+  // checked against the signatures Nitro actually provides.
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "drizzle.config.ts", ".nuxt/types/nitro.d.ts"]
 }

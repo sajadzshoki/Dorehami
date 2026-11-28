@@ -32,8 +32,30 @@ const envSchema = z
     /** Path to a PEM CA bundle; required when DATABASE_SSL is true for a private CA. */
     DATABASE_SSL_CA_PATH: z.string().min(1).optional(),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-    /** Dev/test convenience only: a mock SMS provider must never be selected in production. */
+
+    // ---- auth (Phase 3) ---------------------------------------------------
+    /**
+     * Server pepper for OTP codes, session tokens and IP hashes (ADR-0005).
+     * Required in production; in development/test a missing value disables the
+     * auth surface with an honest `SERVICE_UNAVAILABLE` instead of inventing a
+     * secret. Never derived from another value.
+     */
+    SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    /** `mock` is dev/test only and is rejected in production (T-22). */
     SMS_PROVIDER: z.enum(['mock', 'kavenegar']).optional(),
+    KAVENEGAR_API_KEY: z.string().min(1).optional(),
+    KAVENEGAR_SENDER: z.string().min(1).optional(),
+    /** Policy knobs; defaults are the SECURITY-BASELINE §2 values. */
+    OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(600).default(60),
+    /** Requests per phone and per IP within the rate window. */
+    OTP_MAX_PER_PHONE_PER_HOUR: z.coerce.number().int().min(1).max(50).default(5),
+    OTP_MAX_PER_IP_PER_HOUR: z.coerce.number().int().min(1).max(500).default(20),
+    RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+    /** Session lifetimes (SECURITY-BASELINE §3). */
+    SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    SESSION_ABSOLUTE_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production') {
@@ -53,6 +75,28 @@ const envSchema = z
           message: 'the mock SMS provider is not allowed in production',
         })
       }
+      // Authentication cannot work without a real provider and a pepper. Both are
+      // named (never printed) so the operator knows exactly what to supply.
+      if (!value.SESSION_SECRET) {
+        ctx.addIssue({ code: 'custom', path: ['SESSION_SECRET'], message: 'is required in production' })
+      }
+      if (!value.SMS_PROVIDER) {
+        ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'is required in production' })
+      }
+      if (value.SMS_PROVIDER === 'kavenegar' && !value.KAVENEGAR_API_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['KAVENEGAR_API_KEY'],
+          message: 'is required when SMS_PROVIDER=kavenegar',
+        })
+      }
+      if (value.SESSION_IDLE_DAYS > value.SESSION_ABSOLUTE_DAYS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SESSION_IDLE_DAYS'],
+          message: 'must not exceed SESSION_ABSOLUTE_DAYS',
+        })
+      }
     }
   })
 
@@ -64,7 +108,18 @@ export type AppConfig = Readonly<{
   databasePoolMax: number
   databaseSslCaPath: string | undefined
   logLevel: 'debug' | 'info' | 'warn' | 'error'
+  sessionSecret: string | undefined
   smsProvider: 'mock' | 'kavenegar' | undefined
+  kavenegarApiKey: string | undefined
+  kavenegarSender: string | undefined
+  otpTtlSeconds: number
+  otpMaxAttempts: number
+  otpResendCooldownSeconds: number
+  otpMaxPerPhonePerHour: number
+  otpMaxPerIpPerHour: number
+  rateLimitWindowSeconds: number
+  sessionIdleDays: number
+  sessionAbsoluteDays: number
 }>
 
 export class ConfigurationError extends Error {
@@ -106,7 +161,18 @@ export function parseConfig(source: Record<string, string | undefined>): AppConf
     databasePoolMax: parsed.DATABASE_POOL_MAX,
     databaseSslCaPath: parsed.DATABASE_SSL_CA_PATH,
     logLevel: parsed.LOG_LEVEL,
+    sessionSecret: parsed.SESSION_SECRET,
     smsProvider: parsed.SMS_PROVIDER,
+    kavenegarApiKey: parsed.KAVENEGAR_API_KEY,
+    kavenegarSender: parsed.KAVENEGAR_SENDER,
+    otpTtlSeconds: parsed.OTP_TTL_SECONDS,
+    otpMaxAttempts: parsed.OTP_MAX_ATTEMPTS,
+    otpResendCooldownSeconds: parsed.OTP_RESEND_COOLDOWN_SECONDS,
+    otpMaxPerPhonePerHour: parsed.OTP_MAX_PER_PHONE_PER_HOUR,
+    otpMaxPerIpPerHour: parsed.OTP_MAX_PER_IP_PER_HOUR,
+    rateLimitWindowSeconds: parsed.RATE_LIMIT_WINDOW_SECONDS,
+    sessionIdleDays: parsed.SESSION_IDLE_DAYS,
+    sessionAbsoluteDays: parsed.SESSION_ABSOLUTE_DAYS,
   })
 }
 

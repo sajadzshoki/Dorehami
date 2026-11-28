@@ -8,6 +8,13 @@ required variables (never printing values); mock providers are rejected when
 `NODE_ENV=production`. `.env.example` holds only the variables that exist today;
 the remaining rows below are planned and are added when their feature lands.
 
+**Phase 3 note.** Authentication added `SESSION_SECRET`, the SMS provider pair and
+the policy knobs below; all are documented in `.env.example` now. Outside
+production a missing `SESSION_SECRET` does not invent one — the auth routes answer
+`503 SERVICE_UNAVAILABLE` and the rest of the app keeps running. In development
+`SMS_PROVIDER` may be unset or `mock`; asking for `kavenegar` without an API key
+fails honestly instead of silently using the mock.
+
 | Variable | Purpose | Required | Sensitivity | If missing/invalid |
 |---|---|---|---|---|
 | `NODE_ENV` | `development`/`test`/`production` mode switch | yes | low | default `development` locally; Compose sets explicitly |
@@ -17,14 +24,16 @@ the remaining rows below are planned and are added when their feature lands.
 | `DATABASE_SSL_CA_PATH` | Path to a mounted PEM CA bundle (never inline certificate contents) | when private CA | low | connection fails with a TLS error |
 | `DATABASE_POOL_MAX` | Connection-pool size, 1–100 | no | low | default `10`; invalid values fail validation |
 | `DB_MIGRATION_URL` | Privileged connection for migrations, if separated (**open decision**, not implemented) | optional | **secret** | migrations unavailable; app still boots |
-| `SESSION_SECRET` | HMAC/pepper for OTP-code + token hashing | yes | **secret** | boot fails |
-| `SMS_PROVIDER` | `kavenegar` \| `mock` | yes | low | prod boot fails if unset or `mock` |
-| `KAVENEGAR_API_KEY` | Kavenegar credential | when provider=kavenegar | **secret** | prod boot fails; OTP send (dev) returns provider error |
-| `KAVENEGAR_SENDER` | Sender line/number per provider account | provider-dependent | low | provider default or send failure — Phase 3 confirms |
-| `OTP_TTL_SECONDS`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS` | OTP policy knobs (defaults in SECURITY-BASELINE §2) | no | low | safe defaults used |
+| `SESSION_SECRET` | Server pepper for OTP codes, session-token hashes, IP/rate-limit hashes and the deletion re-auth marker (ADR-0005). ≥32 characters; never derived from another value | **prod: yes**; dev/test: optional | **secret** | prod boot fails (startup severity); dev keeps running but every auth route answers `503 SERVICE_UNAVAILABLE`. Rotating it invalidates all sessions and pending OTPs (users sign in again — accepted, documented consequence) |
+| `SMS_PROVIDER` | `kavenegar` \| `mock` | **prod: yes** (only `kavenegar`); dev/test: optional (unset → mock) | low | prod boot fails if unset or `mock`; dev: a requested `kavenegar` without a key answers `503` rather than falling back to mock |
+| `KAVENEGAR_API_KEY` | Kavenegar credential, sent in the request path (never logged) | when provider=kavenegar | **secret** | prod boot fails; a send failure surfaces as `502 PROVIDER_UNAVAILABLE` (never a fake success) |
+| `KAVENEGAR_SENDER` | Sender line/number for the provider account | recommended when provider=kavenegar | low | sent empty; the provider rejects or uses the account default, surfaced as `502 PROVIDER_UNAVAILABLE` |
+| `OTP_TTL_SECONDS`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS` | OTP policy: TTL (60–900, default 300), attempts (1–10, default 5), resend cooldown (0–600, default 60) | no | low | safe defaults used; out-of-range values fail validation (runtime severity) |
+| `OTP_MAX_PER_PHONE_PER_HOUR`, `OTP_MAX_PER_IP_PER_HOUR` | OTP request budget per phone / per IP within the rate window (defaults 5 / 20) | no | low | defaults used; exceeding them → `429 RATE_LIMITED` (or `OTP_COOLDOWN` for the resend window) |
+| `RATE_LIMIT_WINDOW_SECONDS` | Window for OTP and password-login limits (60–86400, default 3600) | no | low | default used |
+| `SESSION_IDLE_DAYS`, `SESSION_ABSOLUTE_DAYS` | Sliding idle and absolute session lifetimes (defaults 30 / 90) | no | low | defaults used; idle must not exceed absolute (production validation) |
 | `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_MEDIA`, `MINIO_BUCKET_PUBLIC` | Object storage (ADR-0011) | yes (media features) | keys **secret** | boot fails in prod; uploads disabled with honest error in dev |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (Phase 6) | push feature only | private key **secret** | push disabled (feature-flagged off), rest of app unaffected |
-| `RATE_LIMIT_*` (per-route overrides) | Abuse controls (Baseline §7) | no | low | documented defaults |
 | `AUDIT/LOG_LEVEL` (`LOG_LEVEL`) | Log verbosity | no | low | default `info`; `debug` forbidden in production |
 | `DEFAULT_LOCALE` | Entry-locale default (D-09) | no | low | `fa` default |
 | `DEFAULT_TIMEZONE` | Fallback display timezone | no | low | `Asia/Tehran` default |

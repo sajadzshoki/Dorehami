@@ -2,6 +2,7 @@
  * E-3 evidence: the single `pg` driver + Drizzle connect, migrate, and basic
  * round-trip work against a real PostgreSQL 18 server.
  */
+import { readdirSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { createDatabaseHandle, pingDatabase, type DatabaseHandle } from '../../server/utils/db'
@@ -54,7 +55,10 @@ describe('PostgreSQL connectivity (E-3)', () => {
     const { rows } = await pool.query<{ count: string }>(
       'select count(*)::text as count from drizzle.__drizzle_migrations',
     )
-    expect(Number(rows[0]?.count)).toBe(1)
+    // Phase 3 adds migration 0001 (identity), so the count grows with the
+    // repository rather than being pinned to the Phase 1 baseline.
+    const onDisk = readdirSync(new URL('../../db/migrations', import.meta.url)).filter((file) => file.endsWith('.sql'))
+    expect(Number(rows[0]?.count)).toBe(onDisk.length)
   })
 
   it('fails readiness-style pings without throwing when the server is unreachable', async () => {

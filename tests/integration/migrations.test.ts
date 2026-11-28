@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
@@ -20,7 +20,16 @@ import { runMigrations } from '../support/run-migrations'
 import { startTestDatabaseServer, type TestDatabaseServer } from '../support/pg-server'
 
 const REPO_MIGRATIONS = new URL('../../db/migrations', import.meta.url).pathname
+/** How many migrations the repository ships right now (the drill adds one). */
+const REPO_MIGRATION_COUNT = readdirSync(REPO_MIGRATIONS).filter((file) => file.endsWith('.sql')).length
 
+/**
+ * A copy of the real migration folder with one extra migration appended.
+ *
+ * The appended file's number is derived from the journal, so adding a migration
+ * to the repository never collides with the drill fixture (the earlier version
+ * hardcoded `0001_drill`, which became a duplicate once Phase 3 shipped 0001).
+ */
 function buildScratchMigrations(extraSql?: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'dorehami-migrations-'))
   cpSync(REPO_MIGRATIONS, dir, { recursive: true })
@@ -29,15 +38,17 @@ function buildScratchMigrations(extraSql?: string): string {
     dialect: string
     entries: Array<Record<string, unknown>>
   }
+  const index = journal.entries.length
+  const tag = `${String(index).padStart(4, '0')}_drill`
   journal.entries.push({
-    idx: 1,
+    idx: index,
     version: '7',
-    when: Number(journal.entries[0]?.when ?? 0) + 1000,
-    tag: '0001_drill',
+    when: Number(journal.entries[index - 1]?.when ?? 0) + 1000,
+    tag,
     breakpoints: true,
   })
   writeFileSync(join(dir, 'meta', '_journal.json'), JSON.stringify(journal, null, 2))
-  writeFileSync(join(dir, '0001_drill.sql'), extraSql ?? 'select 1;\n')
+  writeFileSync(join(dir, `${tag}.sql`), extraSql ?? 'select 1;\n')
   return dir
 }
 
@@ -110,7 +121,8 @@ describe('migration failure drill (E-4)', () => {
 
   it('does not record the failed migration, so the bookkeeping stays consistent', async () => {
     const rows = await query(url, 'select count(*)::int as count from drizzle.__drizzle_migrations')
-    expect(rows[0]?.count).toBe(1)
+    // Every migration in the repository, and nothing for the failed drill file.
+    expect(rows[0]?.count).toBe(REPO_MIGRATION_COUNT)
   })
 
   it('keeps the previously applied schema usable while the deploy is halted', async () => {
@@ -122,7 +134,7 @@ describe('migration failure drill (E-4)', () => {
     const run = runMigrationsIn(fixedDir)
     expect(run.status).toBe(0)
     const rows = await query(url, 'select count(*)::int as count from drizzle.__drizzle_migrations')
-    expect(rows[0]?.count).toBe(2)
+    expect(rows[0]?.count).toBe(REPO_MIGRATION_COUNT + 1)
     const fixed = await query(url, `select to_regclass('public.drill_fixed') as fixed`)
     expect(fixed[0]?.fixed).not.toBeNull()
   })
@@ -130,6 +142,6 @@ describe('migration failure drill (E-4)', () => {
   it('is idempotent: running again changes nothing', () => {
     const run = runMigrationsIn(fixedDir)
     expect(run.status).toBe(0)
-    expect(run.stdout).toContain('"appliedNow":2')
+    expect(run.stdout).toContain(`"appliedNow":${REPO_MIGRATION_COUNT + 1}`)
   })
 })

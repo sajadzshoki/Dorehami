@@ -1,9 +1,20 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 1 (technical foundation & infrastructure scaffolding) — implemented and verified to the limit of the Phase 1 host; exit gate reported in §6.** The scaffold exists: pinned Nuxt 4.7.0 + Vue + strict TypeScript + pnpm 12.23.0, a validated environment boundary with production fail-fast, PostgreSQL 18 with Drizzle and a transactional, drill-tested migration path, health/readiness endpoints with honest dependency reporting, structured redacted logging, a four-stage non-root Dockerfile, Compose infrastructure definitions, and CI covering lint/format/typecheck/tests/build/image. **Phase 2 (design system & application shells) is implemented, and the UI Redesign phase has since rebuilt those surfaces** — see §0. There are still **no product features, product endpoints or product-domain tables**: the only migration creates the framework table `app_meta`. The pages now render a clearly-labelled sample event/community set for design review; nothing is fetched or persisted.
+**Phase 3 (authentication, profiles and onboarding) — implemented and verified
+against a real PostgreSQL; see §0.1.** The repository now contains the identity
+slice of the product: phone OTP sign-in, optional password, server-side sessions
+with a session list, profile/interests/privacy/onboarding endpoints, public-profile
+views with visibility rules, and account deletion with re-authentication. The last
+phase delivered the Persian-first UI shell; the **interactive sign-in and onboarding
+screens are not built yet**, so AC-AUTH 5 is API-verified only (AC-P3 5). There are
+still no event, community, messaging, notification or admin features.
 
-Of the 13 Phase 1 acceptance criteria, **10 are Verified & passing**. AC-P1 7 (image build/reproducibility/start), 10 (Compose execution) and 11 (deployment parity/rollback by digest) were re-assessed in the Phase 1 follow-up: each is now **verified for the build artifact and blocked only for container execution** — this host has no Docker daemon, no container runtime and no reachable registry. Concretely, and with evidence recorded in AC-P1 7/10/11 and `IMAGE-WORKFLOW.md` §2: two independent image builds are byte-identical (`sha256:749f1494…c69c82`, 15/15 `image:verify` checks), the Compose files validate against the official Compose Specification (28 checks including the schema) and the production overlay is structurally sound, and a full deploy → migrate → health-gate → rollback-by-digest drill passes 16/16 against a real PostgreSQL. What is **not** done, and is not claimed: `docker run`, `docker compose up`, registry pull/push, and named-volume persistence across recreation. CI is still not green because the workflow cannot be committed with the current GitHub token (no `workflows` permission); a maintainer must add it from `docs/operations/CI-WORKFLOW.md`.
+Phase 1's foundation and exit gate remain as recorded in §6: 10 of 13 AC-P1
+criteria verified, and AC-P1 7/10/11 verified for the artifact but blocked for
+container execution (no Docker daemon, no registry, and a git token without
+`workflows` permission, so CI is still not committed). Those blockers are unchanged
+and are not claimed as resolved by Phase 3.
 
 ## 0. UI Redesign phase — Persian-first discovery interface (implemented)
 
@@ -48,14 +59,78 @@ Numbers: `pnpm check` green (lint, typecheck, 36 unit tests, tokens, config, sec
 scan, build); `pnpm tokens:check` 17/17 including **21 contrast pairs per theme**;
 `pnpm ui:check` **76/76** over 12 routes × 2 locales; `pnpm test:integration` 13/13.
 
-Deliberate limits: still **no authentication, session, profile, event persistence,
-community, message, notification, API business logic or product-domain table**.
+Deliberate limits **at the time of that phase**: no authentication, session,
+profile, event persistence, community, message, notification, API business logic or
+product-domain table. (Authentication and profiles landed afterwards in Phase 3,
+§0.1; events/communities/messaging remain out of scope.)
 `/app` remains a labelled shell preview (visible copy + `noindex`). There is no
 headless browser in this environment, so the checks assert server-rendered HTML and
 the shipped CSS rather than screenshots; visual review happens against the live
 preview.
 
 Design rationale: `docs/design/DESIGN-TOKENS.md` and `docs/design/UI-SHELL.md`.
+
+## 0.1 Phase 3 — authentication, profiles and onboarding (implemented)
+
+Phase 3 adds the identity slice on top of the existing foundation, with no change
+to the UI shell or to Phase 1/2 behaviour.
+
+**Data model.** Migration `db/migrations/0001_identity.sql` creates nine tables:
+`users`, `user_profiles`, `user_interests`, `cities`, `categories`, `otp_challenges`,
+`sessions`, `rate_limits`, `audit_logs`, with a seeded city/category catalog. The
+`user_profiles.display_name_len` CHECK is `0..60` on purpose: a fresh account's row
+starts empty and onboarding fills it (the API still enforces 1–60), which is what
+lets account creation and profile completion be separate steps without a nullable
+display name.
+
+**What exists.**
+- **OTP**: 6 digits from a CSPRNG, HMAC-stored with a per-challenge salt, 5-minute
+  TTL, 5 attempts, 60-second resend cooldown, one live challenge per phone+purpose,
+  per-phone and per-IP limits, and an honest `502` when the provider fails (no
+  challenge is created). Only a `login` challenge may create an account.
+- **Sessions**: 32-byte tokens stored as HMAC-SHA256, a new row on every login,
+  idle 30 d sliding / absolute 90 d, revoke on logout, logout-all, password change,
+  suspension and deletion. `GET /me/sessions` + `DELETE /me/sessions/:id` let a user
+  review and revoke their own devices; another user's id answers `404`.
+- **Password** (optional): scrypt (N=2^15, r=8, p=1) with a per-password salt; set
+  or change requires a live session and revokes every other session; password login
+  is rate-limited and gives the same answer for unknown phone, no password and a
+  wrong password.
+- **Profiles**: name/bio/city/locale update, interests (0–10 catalog slugs),
+  onboarding (atomic, 1–10 interests), privacy per audience, public profile with
+  `public` / `participants-only` / `hidden` semantics. Cross-user access answers
+  `404` where a resource must not be confirmed.
+- **Account lifecycle**: deletion requires the current password or a fresh
+  `account_deletion` OTP plus a 10-minute HMAC marker cookie; it revokes all
+  sessions, blocks both login paths and hides the profile immediately, and keeps
+  the row for later anonymization (the phone is released only then).
+- **Audit**: login, logout, logout-all, password set/change, session revoke,
+  onboarding and deletion request each write one append-only row with actor,
+  action, target and minimal metadata.
+
+**A real defect was found and fixed during verification.** `verifyOtp`
+originally threw its rejection *inside* the transaction that counted the attempt,
+so PostgreSQL rolled the counter back and the five-attempt lockout never engaged;
+wrong guesses also did not spend the per-phone verify budget, so a client could
+re-request a challenge for unlimited tries. The transaction now commits an outcome
+union and the HTTP error is thrown afterwards, and invalid/replayed guesses consume
+the verify budget. The lockout and the budget are covered by
+`tests/integration/auth-otp.test.ts`.
+
+**Verification.** `pnpm test:unit` **76/76** (phone normalization, hashing,
+password hashing, schemas, SMS bodies and the Kavenegar adapter via an injected
+`fetch`, deletion-marker round-trip/expiry); `pnpm test:integration` **42/42** on a
+throwaway PostgreSQL 18.6 (`auth-otp` 13, `auth-profile` 16, migrations 7, database
+6); `pnpm typecheck`, `pnpm lint` and `pnpm build` green; the built `.output` was
+started on port 3100 against a migrated database and driven through OTP → onboarding
+with a populated self record.
+
+**Deliberate limits (not waived, simply not in this phase).** No sign-in or
+onboarding UI; no admin user management; the scheduled anonymization job and the
+phone-release step are not implemented (deletion stops at `deletion_pending`); no
+live Kavenegar account was available, so the real SMS transport is covered by an
+injected-`fetch` test rather than a sent message; email, phone change and account
+restore are absent.
 
 ## 1. What Phase 0.1 resolved (with evidence)
 - **Version compatibility (technical, evidence-based):** npm registry metadata checked 2026-10-14 — Nuxt 4.6.1 (Node `^22.22.3 || ^24.15.0 || >=26`), @nuxt/ui 4.11.3 on Tailwind v4 (4.3.3), @nuxtjs/i18n 10.6.0, drizzle-orm 0.45.4 (`pg >=8` peer; pg 8.23.1), drizzle-kit 0.31.11, TypeScript 5.9.3 recommended over the new 7.x major. Official docker-library tree maintains PostgreSQL 14–19; **PG 17/18 recommended**, exact minor/digest pinned at Phase 1 bootstrap. Full table: ADR-0001/0003. These are ceilings from metadata, not a lockfile — Phase 1 re-verifies on bootstrap day.

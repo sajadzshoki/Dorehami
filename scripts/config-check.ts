@@ -15,8 +15,16 @@ const failures: string[] = []
 // deliberately fake credential for a real one.
 const FAKE_PASSWORD = 'not-a-real-secret'
 const SECRET_SAMPLE = `postgres://user:${FAKE_PASSWORD}@db:5432/app`
+// Phase 3: production authentication needs a pepper and a real SMS provider.
+const AUTH_SAMPLE = {
+  SESSION_SECRET: 'production-placeholder-session-secret-0123456789',
+  SMS_PROVIDER: 'kavenegar',
+  KAVENEGAR_API_KEY: 'placeholder-key',
+} as const
+let cases = 0
 
 function expectOk(name: string, env: Record<string, string | undefined>): void {
+  cases += 1
   try {
     parseConfig(env)
   } catch (error) {
@@ -25,6 +33,7 @@ function expectOk(name: string, env: Record<string, string | undefined>): void {
 }
 
 function expectFailure(name: string, env: Record<string, string | undefined>, expectedVariable: string): void {
+  cases += 1
   try {
     parseConfig(env)
     failures.push(`${name}: expected a ConfigurationError`)
@@ -47,6 +56,7 @@ expectOk('production minimal', {
   NODE_ENV: 'production',
   APP_BASE_URL: 'https://example.test',
   DATABASE_URL: SECRET_SAMPLE,
+  ...AUTH_SAMPLE,
 })
 expectFailure(
   'production missing DATABASE_URL',
@@ -64,6 +74,7 @@ expectFailure(
     NODE_ENV: 'production',
     APP_BASE_URL: 'https://example.test',
     DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
     LOG_LEVEL: 'debug',
   },
   'LOG_LEVEL',
@@ -74,9 +85,32 @@ expectFailure(
     NODE_ENV: 'production',
     APP_BASE_URL: 'https://example.test',
     DATABASE_URL: SECRET_SAMPLE,
+    SESSION_SECRET: AUTH_SAMPLE.SESSION_SECRET,
     SMS_PROVIDER: 'mock',
   },
   'SMS_PROVIDER',
+)
+expectFailure(
+  'production missing SESSION_SECRET',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    SMS_PROVIDER: 'kavenegar',
+    KAVENEGAR_API_KEY: AUTH_SAMPLE.KAVENEGAR_API_KEY,
+  },
+  'SESSION_SECRET',
+)
+expectFailure(
+  'production kavenegar without a key',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    SESSION_SECRET: AUTH_SAMPLE.SESSION_SECRET,
+    SMS_PROVIDER: 'kavenegar',
+  },
+  'KAVENEGAR_API_KEY',
 )
 expectFailure(
   'invalid database url scheme',
@@ -84,6 +118,7 @@ expectFailure(
     NODE_ENV: 'production',
     APP_BASE_URL: 'https://example.test',
     DATABASE_URL: `mysql://user:${FAKE_PASSWORD}@db/app`,
+    ...AUTH_SAMPLE,
   },
   'DATABASE_URL',
 )
@@ -93,4 +128,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(` - ${failure}`)
   process.exit(1)
 }
-console.log('Configuration checks passed (7 cases).')
+console.log(`Configuration checks passed (${cases} cases).`)

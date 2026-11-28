@@ -6,6 +6,11 @@ const validProduction = {
   NODE_ENV: 'production',
   APP_BASE_URL: 'https://dorehami.example',
   DATABASE_URL: `postgres://app:${FAKE}@db:5432/dorehami`,
+  // Phase 3: authentication needs a pepper and a real SMS provider in production.
+  SESSION_SECRET: 'production-session-secret-0123456789abcdef',
+  SMS_PROVIDER: 'kavenegar',
+  KAVENEGAR_API_KEY: 'test-key',
+  KAVENEGAR_SENDER: '10004346',
 }
 
 describe('environment configuration', () => {

@@ -25,6 +25,9 @@ export default defineConfig({
           testTimeout: 120_000,
           hookTimeout: 120_000,
           fileParallelism: false,
+          // Nitro auto-imports the h3 helpers the route modules use; the suite
+          // installs those few globals before any route is imported.
+          setupFiles: ['tests/integration/support/nuxt-globals.ts'],
         },
       },
     ],

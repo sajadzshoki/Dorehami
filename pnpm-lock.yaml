@@ -255,6 +255,9 @@ importers:
       eslint-config-prettier:
         specifier: 10.1.9
         version: 10.1.9(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))
+      h3:
+        specifier: 1.15.11
+        version: 1.15.11
       pino-pretty:
         specifier: 13.2.0
         version: 13.2.0
