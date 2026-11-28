@@ -63,6 +63,13 @@ import myRegistrationsGet from '../../../server/api/v1/me/registrations/index.ge
 import myRegistrationDelete from '../../../server/api/v1/me/registrations/[id].delete'
 import notificationsGet from '../../../server/api/v1/notifications/index.get'
 import notificationsRead from '../../../server/api/v1/notifications/read.post'
+import notificationsUnread from '../../../server/api/v1/notifications/unread-count.get'
+import notificationPreferencesGet from '../../../server/api/v1/me/notification-preferences/index.get'
+import notificationPreferencesPut from '../../../server/api/v1/me/notification-preferences/index.put'
+import pushConfig from '../../../server/api/v1/push/config.get'
+import pushSubscriptionsGet from '../../../server/api/v1/push/subscriptions/index.get'
+import pushSubscriptionsPost from '../../../server/api/v1/push/subscriptions/index.post'
+import pushSubscriptionsDelete from '../../../server/api/v1/push/subscriptions/index.delete'
 import organizerPageGet from '../../../server/api/v1/organizers/[slug].get'
 import adminReview from '../../../server/api/v1/admin/events/[id]/review.post'
 
@@ -189,6 +196,13 @@ const ROUTES: [string, string, RouteModule][] = [
   ['DELETE', '/api/v1/me/registrations/:id', myRegistrationDelete as RouteModule],
   ['GET', '/api/v1/notifications', notificationsGet as RouteModule],
   ['POST', '/api/v1/notifications/read', notificationsRead as RouteModule],
+  ['GET', '/api/v1/notifications/unread-count', notificationsUnread as RouteModule],
+  ['GET', '/api/v1/me/notification-preferences', notificationPreferencesGet as RouteModule],
+  ['PUT', '/api/v1/me/notification-preferences', notificationPreferencesPut as RouteModule],
+  ['GET', '/api/v1/push/config', pushConfig as RouteModule],
+  ['GET', '/api/v1/push/subscriptions', pushSubscriptionsGet as RouteModule],
+  ['POST', '/api/v1/push/subscriptions', pushSubscriptionsPost as RouteModule],
+  ['DELETE', '/api/v1/push/subscriptions', pushSubscriptionsDelete as RouteModule],
   ['GET', '/api/v1/organizers/:slug', organizerPageGet as RouteModule],
   ['POST', '/api/v1/admin/events/:id/review', adminReview as RouteModule],
   ['GET', '/api/v1/communities', communitiesList as RouteModule],

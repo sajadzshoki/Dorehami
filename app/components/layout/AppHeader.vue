@@ -8,6 +8,9 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 
+const { authenticated } = useSession()
+const { unreadCount } = useUnreadCount()
+
 const mobileOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
 const query = ref('')
@@ -97,6 +100,24 @@ function onEscape(event: KeyboardEvent) {
              depends on stylesheet order. -->
         <div class="hidden md:block"><UiAppLocaleSwitcher /></div>
         <div class="hidden md:block"><UiAppThemeToggle /></div>
+        <NuxtLink
+          v-if="authenticated"
+          :to="localePath('/notifications')"
+          class="relative grid size-11 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
+          :aria-label="
+            unreadCount > 0 ? t('notifications.openWithUnread', { count: unreadCount }) : t('notifications.open')
+          "
+        >
+          <UiAppIcon name="bell" :size="20" />
+          <span
+            v-if="unreadCount > 0"
+            class="absolute end-0.5 top-0.5 grid min-w-4 place-items-center rounded-pill bg-accent px-1 text-[0.6rem] font-bold leading-4 text-on-accent"
+            aria-hidden="true"
+          >
+            {{ unreadCount > 9 ? '9+' : unreadCount }}
+          </span>
+        </NuxtLink>
+
         <UiAppButton
           :to="localePath('/app')"
           variant="secondary"

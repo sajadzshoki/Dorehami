@@ -54,6 +54,10 @@
     "registrations": {
       "title": "My gatherings — Dorehami",
       "description": "Your registrations and their status."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Registration, event and community notifications on Dorehami."
     }
   },
   "nav": {
@@ -263,7 +267,8 @@
       "closed": "Registration is closed for this session.",
       "rateLimited": "Too many requests; try again shortly.",
       "generic": "Something went wrong; please retry."
-    }
+    },
+    "calendarReminderNote": "Your calendar sets a reminder one hour before the start; Dorehami does not send a separate reminder."
   },
   "calendar": {
     "title": "Month calendar",
@@ -794,5 +799,82 @@
       "misinformation": "Misinformation",
       "other": "Other"
     }
+  },
+  "notifications": {
+    "nav": "Notifications",
+    "title": "Notifications",
+    "lead": "Registrations, event changes and community activity in one place. Unread items are marked.",
+    "open": "Open",
+    "openWithUnread": "{count} unread notifications",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "markAll": "Mark all read",
+    "markRead": "Mark read",
+    "markedRead": "Notification marked read.",
+    "allMarkedRead": "All notifications marked read.",
+    "markFailed": "Could not mark the notification read. Try again.",
+    "emptyTitle": "No notifications yet",
+    "emptyBody": "Register for an event or take part in a community and your notifications will collect here.",
+    "emptyUnreadTitle": "No unread notifications",
+    "emptyUnreadBody": "You have read everything.",
+    "signedOutTitle": "Sign in to see notifications",
+    "signedOutBody": "Notifications are private and appear only in your own account.",
+    "preferencesLink": "Notification settings",
+    "retentionNote": "Notifications are stored only for you in your account. Private message content never appears in an in-app notification or a browser push.",
+    "preferencesTitle": "Notifications and push",
+    "preferencesLead": "In-app notifications are always recorded. For each type you can turn browser push on or off.",
+    "preferencesSignedOut": "Sign in to change notification settings.",
+    "pushDeviceTitle": "Push on this browser",
+    "pushUnsupported": "This browser does not support web push.",
+    "pushNotConfigured": "Web push is not enabled in this environment.",
+    "pushBlocked": "Notification permission is blocked in your browser settings.",
+    "pushConnected": "This browser is connected for push.",
+    "pushDisconnected": "Push is off for this browser.",
+    "pushPermissionDenied": "Notification permission was not granted.",
+    "pushActionFailed": "Could not change the push setting.",
+    "pushBrowserHint": "If push is unavailable, check the site permission in your browser settings. Dorehami records a delivery as sent only after the push service confirms it.",
+    "perTypeTitle": "Browser push per type",
+    "muteAll": "Turn all off",
+    "enableAll": "Turn all on",
+    "preferencesSaveFailed": "Could not save settings. Try again.",
+    "preferencesPrivacyNote": "Private message content, phone numbers and attendee lists are never included in a notification.",
+    "types": {
+      "unknown": "New notification",
+      "registration": {
+        "confirmed": "Your registration is confirmed",
+        "cancelled": "Your registration was cancelled",
+        "new": "New registration",
+        "attendee_cancelled": "A registration was cancelled"
+      },
+      "event": {
+        "material_change": "Event details changed",
+        "cancelled": "Event cancelled"
+      },
+      "occurrence": {
+        "cancelled": "A session was cancelled"
+      },
+      "community": {
+        "join_request": "New membership request",
+        "membership_decided": "Your membership decision",
+        "role_changed": "Your community role changed",
+        "approved": "Your community was published",
+        "rejected": "Your community was not approved"
+      },
+      "post": {
+        "comment": "New comment",
+        "reaction": "New reaction"
+      },
+      "message": {
+        "received": "New private message"
+      }
+    }
+  },
+  "pwa": {
+    "offlineBanner": "You are offline — previously cached public pages may be readable, but sign-in, messages and private data are unavailable.",
+    "installTitle": "Install Dorehami",
+    "installLead": "Install {name} on your home screen for its icon, a standalone window and faster access.",
+    "installAction": "Install on this device",
+    "iosInstructions": "In Safari, tap Share and choose “Add to Home Screen”.",
+    "installUnavailable": "Your browser is not offering an install button right now. You can still use “Add to Home Screen” from its menu."
   }
 }

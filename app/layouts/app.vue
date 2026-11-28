@@ -10,6 +10,7 @@ const { user } = useSession()
 
 const sections = computed(() => [
   { id: 'overview', label: t('app.overview'), to: localePath('/app'), icon: 'discover' as const },
+  { id: 'notifications', label: t('notifications.nav'), to: localePath('/notifications'), icon: 'bell' as const },
   { id: 'preferences', label: t('app.preferences'), to: localePath('/app/preferences'), icon: 'settings' as const },
 ])
 
@@ -42,6 +43,8 @@ const isActive = (to: string) => route.path === to
         </div>
       </div>
     </header>
+
+    <LayoutOfflineBanner />
 
     <div class="page-container flex-1 py-6 pb-[var(--layout-bottom-offset)] lg:py-8 lg:pb-8">
       <div class="grid gap-6 lg:grid-cols-[16rem_1fr]">
@@ -82,7 +85,7 @@ const isActive = (to: string) => route.path === to
       <div
         class="mx-auto flex h-[var(--layout-bottom-nav)] w-full max-w-[26rem] items-stretch rounded-[calc(var(--radius-pill)+2px)] border border-subtle-line bg-raised shadow-2"
       >
-        <ul class="grid flex-1 grid-cols-3 items-center">
+        <ul class="grid flex-1 grid-cols-4 items-center">
           <li v-for="section in sections" :key="section.id">
             <NuxtLink
               :to="section.to"

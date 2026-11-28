@@ -77,6 +77,40 @@ const envSchema = z
       .max(20 * 1024 * 1024)
       .default(5 * 1024 * 1024),
     MEDIA_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(900),
+
+    // ---- notifications and web push (Phase 6, ADR-0014/0015) ----------------
+    /**
+     * VAPID identifies this application to browser push services. All three are
+     * optional: with no keys, push is disabled (in-app notifications still work).
+     * A half-configured set is an operator mistake and fails validation.
+     */
+    VAPID_PUBLIC_KEY: z
+      .string()
+      .min(80)
+      .max(120)
+      .refine((value) => Buffer.from(value, 'base64url').length === 65, {
+        message: 'must be a base64url-encoded 65-byte VAPID public key',
+      })
+      .optional(),
+    VAPID_PRIVATE_KEY: z
+      .string()
+      .min(40)
+      .max(80)
+      .refine((value) => Buffer.from(value, 'base64url').length === 32, {
+        message: 'must be a base64url-encoded 32-byte VAPID private key',
+      })
+      .optional(),
+    VAPID_SUBJECT: z
+      .string()
+      .min(1)
+      .max(200)
+      .refine((value) => value.startsWith('mailto:') || value.startsWith('https://'), {
+        message: 'must be a mailto: or https:// URL',
+      })
+      .optional(),
+    PUSH_DISPATCH_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(300).default(30),
+    PUSH_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+    PUSH_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production') {
@@ -131,6 +165,21 @@ const envSchema = z
         })
       }
     }
+    // Push is optional, but half a VAPID configuration is never valid.
+    if (Boolean(value.VAPID_PUBLIC_KEY) !== Boolean(value.VAPID_PRIVATE_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [value.VAPID_PUBLIC_KEY ? 'VAPID_PRIVATE_KEY' : 'VAPID_PUBLIC_KEY'],
+        message: 'must be set together with the other VAPID key',
+      })
+    }
+    if ((value.VAPID_PUBLIC_KEY || value.VAPID_PRIVATE_KEY) && !value.VAPID_SUBJECT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VAPID_SUBJECT'],
+        message: 'is required when VAPID keys are configured',
+      })
+    }
   })
 
 export type AppConfig = Readonly<{
@@ -162,6 +211,13 @@ export type AppConfig = Readonly<{
   minioBucket: string
   mediaMaxBytes: number
   mediaSignedUrlTtlSeconds: number
+  vapidPublicKey: string | undefined
+  vapidPrivateKey: string | undefined
+  vapidSubject: string | undefined
+  pushEnabled: boolean
+  pushDispatchIntervalSeconds: number
+  pushMaxAttempts: number
+  pushTtlSeconds: number
 }>
 
 export class ConfigurationError extends Error {
@@ -224,6 +280,13 @@ export function parseConfig(source: Record<string, string | undefined>): AppConf
     minioBucket: parsed.MINIO_BUCKET,
     mediaMaxBytes: parsed.MEDIA_MAX_BYTES,
     mediaSignedUrlTtlSeconds: parsed.MEDIA_SIGNED_URL_TTL_SECONDS,
+    vapidPublicKey: parsed.VAPID_PUBLIC_KEY,
+    vapidPrivateKey: parsed.VAPID_PRIVATE_KEY,
+    vapidSubject: parsed.VAPID_SUBJECT,
+    pushEnabled: Boolean(parsed.VAPID_PUBLIC_KEY && parsed.VAPID_PRIVATE_KEY && parsed.VAPID_SUBJECT),
+    pushDispatchIntervalSeconds: parsed.PUSH_DISPATCH_INTERVAL_SECONDS,
+    pushMaxAttempts: parsed.PUSH_MAX_ATTEMPTS,
+    pushTtlSeconds: parsed.PUSH_TTL_SECONDS,
   })
 }
 

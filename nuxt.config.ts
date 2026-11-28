@@ -91,11 +91,18 @@ export default defineNuxtConfig({
         { name: 'color-scheme', content: 'light dark' },
         { name: 'theme-color', content: brand.themeColorLight, media: '(prefers-color-scheme: light)' },
         { name: 'theme-color', content: brand.themeColorDark, media: '(prefers-color-scheme: dark)' },
+        { name: 'application-name', content: brand.nameEn },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        { name: 'apple-mobile-web-app-title', content: brand.nameFa },
       ],
       link: [
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         // One icon, one source: the same SVG is served to every browser that
         // supports it, and there is no second asset to drift out of date.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png', sizes: '180x180' },
       ],
     },
   },
@@ -130,6 +137,15 @@ export default defineNuxtConfig({
   nitro: {
     // Structured logging is provided by our own pino logger plugin.
     compressPublicAssets: true,
+  },
+
+  // A service worker must be revalidated on every visit; a stale copy is how
+  // cache-privacy fixes fail to reach existing installs. The manifest is short
+  // lived but cacheable (it is static brand data).
+  routeRules: {
+    '/sw.js': { headers: { 'cache-control': 'no-cache, no-store, must-revalidate' } },
+    '/offline.html': { headers: { 'cache-control': 'public, max-age=3600' } },
+    '/manifest.webmanifest': { headers: { 'cache-control': 'public, max-age=300' } },
   },
 
   // Fail the production build if a module tries to pull in a dev-only API.

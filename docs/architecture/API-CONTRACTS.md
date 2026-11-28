@@ -58,7 +58,7 @@ Stable machine-readable codes; human messages localized, never leaking internals
 
 ## 7. Representative resource map (names only, Phase 4+ defines payloads)
 
-`/api/v1/auth/otp/request|verify`, `/auth/logout`, `/me`, `/me/profile`, `/me/interests`, `/me/privacy`, `/me/registrations`, `/events`, `/events/:id`, `/events/:id/occurrences`, `/occurrences/:id/registrations`, `/communities`, `/communities/:id/memberships`, `/posts`, `/comments`, `/reactions`, `/conversations`, `/messages`, `/notifications`, `/reports`, `/media/uploads`, `/admin/…`, `/organizer/…`. ICS: `/events/:id/occurrences/:occurrenceId.ics` (authenticated or signed-token policy decided in Phase 6 — D-14).
+`/api/v1/auth/otp/request|verify`, `/auth/logout`, `/me`, `/me/profile`, `/me/interests`, `/me/privacy`, `/me/registrations`, `/events`, `/events/:id`, `/events/:id/occurrences`, `/occurrences/:id/registrations`, `/communities`, `/communities/:id/memberships`, `/posts`, `/comments`, `/reactions`, `/conversations`, `/messages`, `/notifications`, `/reports`, `/media/uploads`, `/admin/…`, `/organizer/…`. ICS: the implemented public route is `/events/:slug/calendar.ics` (D-14 closed in Phase 6: published events only, no attendee data).
 
 ## 8. Phase 3 as-built — identity, profiles, onboarding
 
@@ -195,7 +195,7 @@ built Nitro server and in `tests/integration/events-*.test.ts`.
 | `POST /api/v1/me/organizer/events/:id/occurrences/:occurrenceId/cancel` | organizer (owner) | `{ reason? }` | `200 { data: OrganizerEvent }` |
 | `PUT /api/v1/me/organizer/events/:id/series` | organizer (owner) | `{ rule, durationMinutes? }` | `200 { data: OrganizerEvent }` |
 | `POST /api/v1/admin/events/:id/review` | platform admin | `{ decision: approve\|reject, reason? }` | `200 { data: OrganizerEvent }` |
-| `GET /api/v1/notifications` | required | `limit?` (default 50) | `200 { data: { items: Notification[] } }` |
+| `GET /api/v1/notifications` | required | `limit?` (default 50, max 100) | `200 { data: { items: Notification[], unreadCount } }` |
 | `POST /api/v1/notifications/read` | required | `{ ids? }` (all when omitted) | `200 { data: { updated: n } }` |
 
 `EventSummary`: `id, slug, title, summary, format, city{slug,nameFa,nameEn}|null,
@@ -328,3 +328,51 @@ is app-mediated rather than a public object URL. (3) No endpoint uploads
 attachments to posts or messages in this phase. (4) The event link is organizer-only
 via `PUT /me/organizer/events/:id/community` with `{ communityId: string|null }`;
 a community manager has no write path to the event.
+
+
+## 11. Phase 6 as-built — notifications, preferences and Web Push
+
+### 11.1 Endpoints
+
+| Method & path | Auth | Request | Success |
+|---|---|---|---|
+| `GET /api/v1/notifications` | required | `limit?` (1–100, default 50) | `200 { data: { items, unreadCount } }`; newest first; `cache-control: private, no-store` |
+| `GET /api/v1/notifications/unread-count` | required | — | `200 { data: { unreadCount } }` |
+| `POST /api/v1/notifications/read` | required | `{ ids?: uuid[] }` (max 100; all when omitted) | `200 { data: { updated: n } }`; idempotent and account-scoped |
+| `GET /api/v1/me/notification-preferences` | required | — | `200 { data: { preferences: [{ type, push }] } }`; all 15 known types, defaults applied |
+| `PUT /api/v1/me/notification-preferences` | required | `{ preferences: [{ type, push }] }` (1–15, unique types) | `200 { data: { preferences } }`; strict schema, unknown type → `400 VALIDATION_FAILED` |
+| `GET /api/v1/push/config` | none | — | `200 { data: { enabled, publicKey } }`; `publicKey` is `null` when VAPID is absent; publicly cacheable 5 min |
+| `GET /api/v1/push/subscriptions` | required | — | `200 { data: { items: [{ endpoint, status, createdAt, lastSuccessAt }] } }`; **never returns `p256dh`/`auth`**; no-store |
+| `POST /api/v1/push/subscriptions` | required | `{ endpoint: https URL, keys: { p256dh, auth } }` | `201` created / `200` refreshed; same endpoint for another account → `409 INVALID_STATE_TRANSITION { reason: endpoint_taken }`; push disabled → `503 SERVICE_UNAVAILABLE { reason: push_not_configured }`; rate limit 30/h |
+| `DELETE /api/v1/push/subscriptions?endpoint=…` | required | query `endpoint` | `200 { data: { revoked: n } }`; pending deliveries for it become `exhausted` |
+
+`Notification`: `id, type, payload|null, linkPath|null, readAt|null, createdAt`.
+`payload` is minimal by policy: ids, enums, timestamps, event title, and changed
+field values the recipient already had access to. It never contains message
+bodies, attendee identities, phone/e-mail or a join URL.
+
+### 11.2 Push delivery semantics
+
+- Enqueue happens in the same transaction as the in-app notification. If VAPID is
+  not configured, only the in-app row is written; nothing pretends push exists.
+- The worker is in-process (`server/plugins/push-dispatch.ts`), starts only when
+  push is enabled, and calls `processPushQueue()` on
+  `PUSH_DISPATCH_INTERVAL_SECONDS` (default 30). `PUSH_MAX_ATTEMPTS` (default 3)
+  bounds retries; delays are 60 s then 300 s, and a provider `Retry-After` can only
+  lengthen them.
+- `sent` requires a provider HTTP 2xx. `last_status`/`last_error` record the
+  confirmed status or a short code. A browser push service accepting a message is
+  **not** proof that a person saw it — API/docs never claim otherwise.
+- 404/410 revoke the subscription and exhaust other pending rows for it. A revoked
+  subscription is not selected again.
+- Reading a notification is independent of push; muting a type does not hide the
+  in-app record.
+
+### 11.3 ICS and reminder policy (D-14 closed)
+
+`GET /api/v1/events/:slug/calendar.ics` is public for published events, uses UTC
+stamps and a stable UID per occurrence, and contains **no attendee data and no join
+URL**. Each `VEVENT` carries `BEGIN:VALARM / TRIGGER:-PT60M / ACTION:DISPLAY` plus
+`X-DOREHAMI-REMINDER:PT60M`; calendar clients own the reminder. Dorehami sends no
+separate reminder push. Authenticated/signed-token per-user feeds were **not**
+implemented; the public event feed is the D-14 decision.

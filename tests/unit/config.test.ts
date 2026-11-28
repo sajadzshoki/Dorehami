@@ -17,6 +17,13 @@ const validProduction = {
   MINIO_ACCESS_KEY: 'production-access-key',
   MINIO_SECRET_KEY: 'production-secret-key',
 }
+// Assembled values long enough for the schema; not real keys.
+const VAPID = {
+  // Valid base64url lengths (65-byte public, 32-byte private) without real keys.
+  VAPID_PUBLIC_KEY: 'A'.repeat(87),
+  VAPID_PRIVATE_KEY: 'A'.repeat(43),
+  VAPID_SUBJECT: 'mailto:ops@dorehami.example',
+}
 
 describe('environment configuration', () => {
   it('accepts an empty development environment (no database yet)', () => {
@@ -87,6 +94,33 @@ describe('environment configuration', () => {
   it('rejects out-of-range pool sizes', () => {
     expect(() => parseConfig({ DATABASE_POOL_MAX: '0' })).toThrow(ConfigurationError)
     expect(() => parseConfig({ DATABASE_POOL_MAX: '101' })).toThrow(ConfigurationError)
+  })
+
+  it('treats push as disabled unless all three VAPID values are present', () => {
+    expect(parseConfig({}).pushEnabled).toBe(false)
+    expect(
+      parseConfig({ VAPID_PUBLIC_KEY: undefined, VAPID_PRIVATE_KEY: undefined, VAPID_SUBJECT: undefined }).pushEnabled,
+    ).toBe(false)
+    expect(parseConfig(VAPID).pushEnabled).toBe(true)
+    expect(parseConfig(VAPID).vapidPublicKey).toBe(VAPID.VAPID_PUBLIC_KEY)
+  })
+
+  it('rejects half a VAPID configuration and a missing subject', () => {
+    expect(() => parseConfig({ ...VAPID, VAPID_PRIVATE_KEY: undefined })).toThrow(ConfigurationError)
+    try {
+      parseConfig({ ...VAPID, VAPID_PRIVATE_KEY: undefined })
+    } catch (error) {
+      expect((error as ConfigurationError).variables).toContain('VAPID_PRIVATE_KEY')
+    }
+    expect(() => parseConfig({ ...VAPID, VAPID_SUBJECT: undefined })).toThrow(ConfigurationError)
+    expect(parseConfig({ ...VAPID, VAPID_SUBJECT: 'https://dorehami.example' }).pushEnabled).toBe(true)
+    expect(() => parseConfig({ ...VAPID, VAPID_SUBJECT: 'ops@dorehami.example' })).toThrow(ConfigurationError)
+    expect(() => parseConfig({ ...VAPID, VAPID_PUBLIC_KEY: 'B'.repeat(88) })).toThrow(ConfigurationError)
+    expect(() => parseConfig({ ...VAPID, VAPID_PRIVATE_KEY: 'B'.repeat(44) })).toThrow(ConfigurationError)
+  })
+
+  it('accepts a complete production environment with push enabled', () => {
+    expect(parseConfig({ ...validProduction, ...VAPID }).pushEnabled).toBe(true)
   })
 
   it('marks configuration errors as runtime (non-fatal) outside production', () => {

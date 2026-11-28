@@ -68,6 +68,15 @@ export function buildEventIcs(event: EventDetail, baseUrl: string, now: Date = n
       `URL:${url}`,
       `STATUS:CONFIRMED`,
       `ORGANIZER;CN=${escapeText(event.organizer.displayName)}:mailto:noreply@dorehami.example`,
+      // Clients that honour VALARM show a reminder one hour before the session.
+      // Dorehami itself does not send a reminder push: calendar apps own that,
+      // which works while the site is closed (docs/architecture/API-CONTRACTS).
+      'BEGIN:VALARM',
+      'TRIGGER:-PT60M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeText(event.title)}`,
+      'END:VALARM',
+      'X-DOREHAMI-REMINDER:PT60M',
       'END:VEVENT',
     )
   }

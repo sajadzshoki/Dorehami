@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f9" />
+    <meta name="robots" content="noindex" />
+    <title>دورهمی — آفلاین | Dorehami — Offline</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+        background: #f7f7f9;
+        color: #16181d;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Tahoma,
+          sans-serif;
+      }
+      main {
+        max-width: 34rem;
+        text-align: center;
+      }
+      img {
+        width: 88px;
+        height: 88px;
+        object-fit: contain;
+      }
+      h1 {
+        margin: 1.25rem 0 0.5rem;
+        font-size: 1.6rem;
+      }
+      p {
+        margin: 0.5rem 0;
+        line-height: 1.9;
+        color: #4b5563;
+      }
+      .en {
+        direction: ltr;
+        font-size: 0.9rem;
+        color: #6b7280;
+      }
+      a {
+        display: inline-block;
+        margin-top: 1.5rem;
+        padding: 0.7rem 1.4rem;
+        border-radius: 999px;
+        background: #ff3030;
+        color: white;
+        text-decoration: none;
+        font-weight: 700;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #101319;
+          color: #f4f5f7;
+        }
+        p {
+          color: #b6bdc9;
+        }
+        .en {
+          color: #8f98a6;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/brand/mark-256.webp" alt="" width="88" height="88" />
+      <h1>اتصال اینترنت قطع است</h1>
+      <p>
+        صفحه‌هایی که قبلاً دیده‌اید ممکن است در دسترس باشند، اما ورود، ثبت‌نام، پیام‌ها و اطلاعات خصوصی آفلاین نمایش داده
+        نمی‌شوند. پس از وصل‌شدن دوباره تلاش کنید.
+      </p>
+      <p class="en">
+        You are offline. Previously viewed public pages may still be available, but sign-in, registration, messages and
+        private data are unavailable until you reconnect.
+      </p>
+      <a href="/">تلاش دوباره / Retry</a>
+    </main>
+  </body>
+</html>

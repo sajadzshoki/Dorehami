@@ -637,6 +637,97 @@ export const notifications = pgTable(
   (table) => [index('notifications_user_idx').on(table.userId, table.readAt, table.createdAt)],
 )
 
+/**
+ * Per-type push preference. In-app notifications are always written (AC-NOTIF);
+ * this table only decides whether a push delivery is queued. Missing row = on.
+ */
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    pushEnabled: boolean('push_enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('notification_preferences_user_type_unique').on(table.userId, table.type),
+    index('notification_preferences_user_idx').on(table.userId),
+  ],
+)
+
+export const PUSH_SUBSCRIPTION_STATUSES = ['active', 'revoked'] as const
+export type PushSubscriptionStatus = (typeof PUSH_SUBSCRIPTION_STATUSES)[number]
+
+/** Browser PushSubscription. The endpoint is the provider-issued capability URL. */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    status: text('status').notNull().default('active'),
+    failureCount: integer('failure_count').notNull().default(0),
+    lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+    lastFailureAt: timestamp('last_failure_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('push_subscriptions_endpoint_unique').on(table.endpoint),
+    index('push_subscriptions_user_idx').on(table.userId, table.status),
+    check('push_subscriptions_status_check', sql`${table.status} in ('active', 'revoked')`),
+    check('push_subscriptions_failure_count_check', sql`${table.failureCount} >= 0`),
+  ],
+)
+
+export const PUSH_DELIVERY_STATUSES = ['pending', 'sending', 'sent', 'failed', 'exhausted'] as const
+export type PushDeliveryStatus = (typeof PUSH_DELIVERY_STATUSES)[number]
+
+/**
+ * Transactional outbox for Web Push. A row is written with the in-app
+ * notification, then a background worker attempts provider delivery. Provider
+ * failure never rolls back the notification or the domain mutation.
+ */
+export const pushDeliveries = pgTable(
+  'push_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => pushSubscriptions.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    lastStatus: integer('last_status'),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('push_deliveries_pair_unique').on(table.notificationId, table.subscriptionId),
+    index('push_deliveries_due_idx').on(table.status, table.nextAttemptAt),
+    check(
+      'push_deliveries_status_check',
+      sql`${table.status} in ('pending', 'sending', 'sent', 'failed', 'exhausted')`,
+    ),
+    check('push_deliveries_attempts_check', sql`${table.attempts} >= 0`),
+  ],
+)
+
 /* ------------------------------------------------------- messaging/blocks --- */
 
 export const userBlocks = pgTable(

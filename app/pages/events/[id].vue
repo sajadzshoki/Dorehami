@@ -558,6 +558,9 @@ async function share() {
           >
             {{ t('event.addToCalendar') }}
           </UiAppButton>
+          <p class="mt-1.5 text-2xs leading-relaxed text-subtle">
+            {{ t('event.calendarReminderNote') }}
+          </p>
 
           <dl class="mt-4 flex flex-col gap-3 border-t border-subtle-line pt-4">
             <div v-if="parts" class="flex items-start gap-2.5">

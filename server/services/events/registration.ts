@@ -126,7 +126,12 @@ export async function registerForOccurrence(
       {
         userId,
         type: 'registration.confirmed',
-        payload: { eventId: event.id, occurrenceId, startsAt: occurrence.startsAt.toISOString() },
+        payload: {
+          eventId: event.id,
+          eventTitle: event.title,
+          occurrenceId,
+          startsAt: occurrence.startsAt.toISOString(),
+        },
         linkPath: `/events/${event.slug}`,
       },
       {
@@ -136,6 +141,7 @@ export async function registerForOccurrence(
         // attendee list is a separate, privacy-filtered read.
         payload: {
           eventId: event.id,
+          eventTitle: event.title,
           occurrenceId,
           registeredCount: occurrence.registeredCount + 1,
         },
@@ -207,6 +213,7 @@ export async function cancelRegistration(
         type: 'registration.cancelled',
         payload: {
           eventId: row.event.id,
+          eventTitle: row.event.title,
           occurrenceId: row.occurrence.id,
           startsAt: row.occurrence.startsAt.toISOString(),
         },
@@ -215,7 +222,7 @@ export async function cancelRegistration(
       {
         userId: row.event.organizerId,
         type: 'registration.attendee_cancelled',
-        payload: { eventId: row.event.id, occurrenceId: row.occurrence.id },
+        payload: { eventId: row.event.id, eventTitle: row.event.title, occurrenceId: row.occurrence.id },
         linkPath: `/organizer/events/${row.event.id}`,
       },
     ])

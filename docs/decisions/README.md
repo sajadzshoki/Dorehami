@@ -17,7 +17,7 @@ Status key: **Proposed** = recommended, needs the validation stated in the ADR; 
 | [0011](ADR-0011-minio-media.md) | MinIO private buckets + signed URLs | Accepted (Phase 5) |
 | [0012](ADR-0012-i18n-localized-urls.md) | fa/en with locale-prefixed URLs | Proposed |
 | [0013](ADR-0013-ssr-seo.md) | SSR for public pages; CSR-light app shell | Proposed |
-| [0014](ADR-0014-pwa.md) | Installable PWA, conservative caching | Proposed |
+| [0014](ADR-0014-pwa.md) | Installable PWA, conservative caching | Accepted (Phase 6) |
 | [0015](ADR-0015-provider-adapters.md) | Provider adapter ports (SMS first: Kavenegar) | Accepted (brief pattern), Proposed (interfaces) |
 | [0016](ADR-0016-audit-logging-privacy.md) | Append-only audit log, minimal-data logging | Proposed |
 | [0017](ADR-0017-testing-strategy.md) | Layered testing: unit/integration/e2e/concurrency/security | Proposed |

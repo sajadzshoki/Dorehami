@@ -50,7 +50,49 @@ Conversation = exactly 2 participants (unique pair). Messages readable **only** 
 
 ## 8. Notifications
 
-In-app notification per user with `read_at`; types enumerated in code later (registration, cancellation, review outcome, comment/reaction, message, membership). Push only with an active PushSubscription and per-type user preference. Notification content must never contain private message bodies beyond a minimal preview policy (Provisional: sender name only) and links must be internal, validated paths (THREAT-MODEL T-21).
+In-app notification per user with `read_at`; the implemented types are
+`registration.confirmed|cancelled|new|attendee_cancelled`,
+`event.material_change|cancelled`, `occurrence.cancelled`,
+`community.join_request|membership_decided|role_changed|approved|rejected`,
+`post.comment|reaction` and `message.received`. Notification content never contains
+private message bodies, another attendee's identity, a phone/e-mail or a join URL;
+links are internal, validated paths (THREAT-MODEL T-21).
+
+**As built (Phase 6).**
+- **In-app is the durable record.** Every trigger writes a notification row even if
+  the user has muted push. Reading is per-id or all; the unread count is a cheap
+  indexed query and drives the header badge.
+- **Push is optional and per type.** A missing `notification_preferences` row means
+  on. Disabling a type stops new deliveries *and* skips a delivery already queued
+  before the switch was flipped. A browser can have several active subscriptions
+  (several devices); one account cannot claim another account's endpoint.
+- **Outbox, not inline send.** `notify()` inserts `push_deliveries` rows for active
+  subscriptions in the same transaction as the notification. A bounded worker
+  (30 s default, `PUSH_DISPATCH_INTERVAL_SECONDS`) claims due rows with
+  `FOR UPDATE SKIP LOCKED`, calls the `PushProvider`, and records the outcome.
+  `sent` means the push service accepted the message (HTTP 2xx), **not** that a
+  human saw it. No code path claims delivery without that confirmation.
+- **Failure semantics.** 404/410 permanently revokes the subscription and exhausts
+  other pending rows for it. Other failures retry after 60 s then 300 s (bounded by
+  `PUSH_MAX_ATTEMPTS`, default 3; a provider `Retry-After` is honoured as a
+  minimum). Exhausted rows stay as evidence with a short error code and the
+  subscription's `failure_count`. Provider exceptions are caught and treated as
+  transient. Rows left in `sending` for more than 10 minutes (a crash between
+  claim and result) are reclaimed as `pending`; delivery is at-least-once and the
+  notification `tag` makes a duplicate replace the visible one.
+- **Privacy.** Payloads carry ids, enums, timestamps, the event title (already
+  visible to the recipient) and changed field values the recipient already had
+  access to. The service worker's push handler accepts only a same-origin internal
+  path, defaults to `/`, and renders text supplied by the server; it never opens a
+  URL from a notification payload directly.
+- **Reminders.** Dorehami does not send a separate "event starts soon" push.
+  Calendar export carries a one-hour `VALARM`; reminder ownership stays with the
+  user's calendar app, which works while the site is closed and avoids a second
+  opt-in surface. This is a deliberate scope decision, not an unfinished job.
+
+**Deferred.** Notification e-mail, digest batching, per-device names and an
+admin push tool are not implemented. Retention is the account lifetime; a retention
+sweep (D-06) remains a Phase 8/9 decision.
 
 ## 9. Deletion, deactivation, retention
 

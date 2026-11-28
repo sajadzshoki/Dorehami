@@ -37,7 +37,10 @@ erDiagram
   EVENT ||--o{ MEDIA_ASSET : "cover/gallery (nullable FK)"
   COMMUNITY ||--o{ MEDIA_ASSET : "images (nullable FK)"
   USER ||--o{ NOTIFICATION : receives
+  USER ||--o{ NOTIFICATION_PREFERENCE : configures
   USER ||--o{ PUSH_SUBSCRIPTION : owns
+  NOTIFICATION ||--o{ PUSH_DELIVERY : "queues"
+  PUSH_SUBSCRIPTION ||--o{ PUSH_DELIVERY : "delivers to"
   USER ||--o{ DIRECT_CONVERSATION : "participant A"
   DIRECT_CONVERSATION ||--o{ DIRECT_MESSAGE : contains
   USER ||--o{ DIRECT_MESSAGE : sends
@@ -106,6 +109,8 @@ Concurrency: registration runs in one transaction locking the occurrence row (or
 | `direct_messages` | id, conversation_id, sender_id, body, read_at | index(conversation_id, created_at) | S / P2 |
 | `notifications` | id, user_id, type, payload (jsonb, minimal, no message bodies), read_at, link_path (internal validated) | index(user_id, read_at, created_at desc) | H after read window / P1 |
 | `push_subscriptions` | id, user_id, endpoint (unique), keys, revoked_at | unique(endpoint) | H / P2 |
+| `notification_preferences` | id, user_id, type, push_enabled | unique(user_id, type) | H with account / P1 |
+| `push_deliveries` | id, notification_id, subscription_id, status, attempts, next_attempt_at, last_status, last_error, sent_at | unique(notification_id, subscription_id); index(status, next_attempt_at) | H with notification / P2 |
 | `content_reports` | id, reporter_id, target type+ids, reason, details, status, handled_by | index(status, created_at) | S (retention D-06) / P2 |
 | `media_assets` | id, uploader_id, bucket, object_key (unique), mime_type, size_bytes, width/height, status, event_id nullable FK, community_id nullable FK (≤1 owner set) | unique(object_key); index(event_id), index(community_id) | S→H after orphan sweep / P1 |
 | `user_blocks` **(implemented, D-05)** | id, blocker_id FK, blocked_id FK, created_at | **unique(blocker_id, blocked_id)**; check(blocker_id <> blocked_id); index(blocked_id) | H on unblock / P2 |
@@ -136,9 +141,11 @@ that every sketched column exists.
 | `event_registrations` | `id, occurrence_id → event_occurrences CASCADE, user_id → users CASCADE, status, registered_at, cancelled_at?, timestamps`. Partial unique index `event_registrations_active_unique` on `(occurrence_id, user_id) WHERE status='confirmed'`; index on `(user_id, status)`. |
 
 Phase 5 adds `events.community_id`, `media_assets` and the community/social tables.
-Still absent: `event_series.series_end_at` (the rule's `until`/`count` covers it),
-`push_subscriptions`, `system_settings`, and any attendance table (registration is
-not attendance). `event_occurrences.series_id`
+Phase 6 adds `notification_preferences`, `push_subscriptions` and
+`push_deliveries` (ERD §6). Still absent: `event_series.series_end_at` (the rule's
+`until`/`count` covers it), `system_settings` (env config was sufficient; push is
+feature-flagged by VAPID presence), and any attendance table (registration is not
+attendance). `event_occurrences.series_id`
 is a plain FK; the service never assigns an occurrence to a series of another
 event, and the insert paths are the only writers. A database-level composite FK
 is deferred rather than implied.
@@ -171,3 +178,23 @@ targets consistent across six tables without a six-way CHECK, and is recorded he
 rather than silently changing the ERD. `media_assets` has no public derivative
 path in this phase: public covers are served through the app's authorized byte
 route with a short browser cache.
+
+
+## 6. Phase 6 as-built — notifications, preferences and push outbox
+
+Migration `0004_notifications_pwa.sql` (Drizzle `db/schema.ts` mirrors it). The
+Phase 0 `notifications` row is unchanged.
+
+| Table | As built |
+|---|---|
+| `notification_preferences` | `id, user_id → users CASCADE, type text, push_enabled bool default true, created_at, updated_at`. `UNIQUE(user_id, type)`; missing row means push is on. In-app notifications are always written, so there is no in-app switch to accidentally suppress the durable record. |
+| `push_subscriptions` | `id, user_id → users CASCADE, endpoint text UNIQUE, p256dh, auth, status ('active'\|'revoked'), failure_count, last_success_at?, last_failure_at?, revoked_at?, timestamps`. Index `(user_id, status)`. An endpoint belongs to one account; keys are capabilities and are never returned by the API. |
+| `push_deliveries` | `id, notification_id → notifications CASCADE, subscription_id → push_subscriptions CASCADE, status ('pending'\|'sending'\|'sent'\|'failed'\|'exhausted'), attempts, next_attempt_at, last_attempt_at?, last_status int?, last_error?, sent_at?, timestamps`. `UNIQUE(notification_id, subscription_id)` makes enqueue idempotent; index `(status, next_attempt_at)` drives the worker. `last_error` holds a short code (`gone`, `network`, `http_500`, `revoked`, `preference_disabled`), never a provider body. |
+
+The outbox row is inserted in the same transaction as its in-app notification. A
+provider call happens later, so a slow/down push service cannot fail a
+registration or event update. Delivery is at-least-once (crash between send and
+mark), with the same notification `tag` replacing the visible duplicate.
+
+`system_settings` remains intentionally absent: push is enabled by complete VAPID
+configuration, and there is no operator toggle that needs a database row yet.

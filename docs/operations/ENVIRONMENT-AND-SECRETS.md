@@ -33,11 +33,22 @@ fails honestly instead of silently using the mock.
 | `RATE_LIMIT_WINDOW_SECONDS` | Window for OTP and password-login limits (60–86400, default 3600) | no | low | default used |
 | `SESSION_IDLE_DAYS`, `SESSION_ABSOLUTE_DAYS` | Sliding idle and absolute session lifetimes (defaults 30 / 90) | no | low | defaults used; idle must not exceed absolute (production validation) |
 | `MEDIA_DRIVER`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | Object storage (ADR-0011); `MEDIA_DRIVER` must be `minio` in production (`memory` is rejected at boot) | yes (media features) | keys **secret** | boot fails in prod without the MinIO settings; uploads answer an honest error in dev |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (Phase 6) | push feature only | private key **secret** | push disabled (feature-flagged off), rest of app unaffected |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (Phase 6). Generate once per deployment with `node -e "console.log(require('web-push').generateVAPIDKeys())"`; subject must be `mailto:` or `https://` | push feature only; all three together | private key **secret**; public key is served by `GET /api/v1/push/config` | push disabled (feature-flagged off), rest of app unaffected. Half a pair or keys without a subject fail validation in every environment |
+| `PUSH_DISPATCH_INTERVAL_SECONDS`, `PUSH_MAX_ATTEMPTS`, `PUSH_TTL_SECONDS` | Outbox worker cadence (5–300, default 30), attempt budget (1–10, default 3) and push-service TTL (60–86400, default 3600) | no | low | defaults used |
 | `AUDIT/LOG_LEVEL` (`LOG_LEVEL`) | Log verbosity | no | low | default `info`; `debug` forbidden in production |
 | `DEFAULT_LOCALE` | Entry-locale default (D-09) | no | low | `fa` default |
 | `DEFAULT_TIMEZONE` | Fallback display timezone | no | low | `Asia/Tehran` default |
 | `APP_IMAGE_DIGEST` | Digest of the production app image built by the ADR-0018 selected workflow (standard Dockerfile by default, Option C); deploys pin by digest, never a floating tag | prod: yes | low | deploy tooling refuses to proceed (T-24) |
 | `REGISTRY` / registry credentials | Where CI pushes and the VPS pulls the app image (e.g. GHCR) | prod CI/deploy: yes | credentials **secret** | build/deploy fails explicitly; no fallback to local unpinned builds |
+
+**Web Push runbook (Phase 6).** Push is optional and off when the three VAPID
+values are absent; in-app notifications are unaffected. The private key is never
+logged or returned. If the key pair is rotated, existing browser subscriptions are
+invalidated by the push service: clients re-subscribe on the next visit (permission
+already granted) or the user presses the browser switch again. Deleting a
+subscription row or receiving 404/410 revokes it permanently. The worker runs
+in-process, so scaling to multiple app containers later needs either one designated
+worker or `FOR UPDATE SKIP LOCKED` coordination (already used) with an eye on total
+provider throughput. `last_error` stores only a short code, never a provider body.
 
 Rules: secrets via env or Docker secret files outside Git; never in Compose files committed with real values, never in images, never logged; rotation = update env + restart + (for `SESSION_SECRET`) forced session invalidation (all users re-login — accepted, documented consequence); CI scans for accidental secrets (T-19).

@@ -226,6 +226,7 @@ async function notifyEventChanges(
       type: 'event.material_change' as const,
       payload: {
         eventId: event.id,
+        eventTitle: event.title,
         occurredAt: now.toISOString(),
         changes: changes.map((change) => ({
           field: change.field,
@@ -489,7 +490,12 @@ export async function reviewEvent(
       {
         userId: event.organizerId,
         type: 'event.material_change',
-        payload: { eventId, review: decision, reason: decision === 'reject' ? reason : null },
+        payload: {
+          eventId,
+          eventTitle: event.title,
+          review: decision,
+          reason: decision === 'reject' ? reason : null,
+        },
         linkPath: `/events/${event.slug}`,
       },
     ])
@@ -561,6 +567,7 @@ async function cancelOccurrenceRows(
         type: onlyOccurrenceId ? ('occurrence.cancelled' as const) : ('event.cancelled' as const),
         payload: {
           eventId: event.id,
+          eventTitle: event.title,
           occurrenceId: occurrence.id,
           startsAt: occurrence.startsAt.toISOString(),
           reason,
@@ -722,6 +729,7 @@ export async function updateOccurrence(
           type: 'event.material_change' as const,
           payload: {
             eventId,
+            eventTitle: event.title,
             occurrenceId,
             occurredAt: now.toISOString(),
             changes: Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== null)),

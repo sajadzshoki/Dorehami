@@ -18,6 +18,7 @@ import {
   IconArrowUpLeft,
   IconArrowUpRight,
   IconBallFootball,
+  IconBell,
   IconBook,
   IconBookmark,
   IconBookmarkFilled,
@@ -137,6 +138,7 @@ export type IconName =
   | 'sport'
   | 'craft'
   | 'microphone'
+  | 'bell'
 
 const props = withDefaults(
   defineProps<{
@@ -214,6 +216,7 @@ const icons = {
   sport: IconBallFootball,
   craft: IconBrush,
   microphone: IconMicrophone,
+  bell: IconBell,
 } as const
 
 const component = computed(() => icons[props.name])

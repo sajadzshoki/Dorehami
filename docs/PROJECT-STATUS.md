@@ -1,14 +1,12 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 5 (communities, social interactions, messaging and media) — implemented
-and verified against a real PostgreSQL; see §0.3.** The repository now has the
-community slice end to end: community creation/publication/review, membership and
-manager roles, posts/comments/reactions with moderation, blocking, shared-context
-1-to-1 messaging, polymorphic reports with an admin queue, and content-sniffed
-image uploads with DB-backed authorization. The API-driven Persian-first UI covers
-community discovery, community detail, creation, management, messages and the
-organizer event↔community link.
+**Phase 6 (notifications, Web Push and PWA) — implemented and verified against a
+real PostgreSQL; see §0.4.** The repository now has a notification centre with
+read/unread state and per-type push preferences, a transactional push outbox with
+bounded retries and provider-confirmed delivery, an installable manifest and
+privacy-conservative service worker, a bilingual offline fallback, and a one-hour
+calendar reminder in ICS exports.
 
 Phases 3 and 4 remain in place (§0.1, §0.2). Phase 1's foundation and exit gate
 remain as recorded in §6: 10 of 13 AC-P1 criteria verified, and AC-P1 7/10/11
@@ -17,14 +15,15 @@ no registry, and a git token without `workflows` permission, so CI is still not
 committed). Those blockers are unchanged and are not claimed as resolved by
 Phase 5.
 
-Known Phase 5 limits (documented, not silent): the **MinIO adapter has not been
-run against a live bucket** (no Docker daemon; configuration tests cover it and
-`MEDIA_DRIVER=memory` is rejected in production), public covers are app-mediated
-rather than a public derivative bucket, there is no image-derivative or orphan
-sweep job, admin moderation has **no queue UI**, and post/message attachments are
-not implemented. Push notifications, payments and a scheduled occurrence top-up
-job remain later phases. `scripts/seed-dev.mjs` seeds two events and one community
-into a **non-production** database only.
+Known Phase 5 limits remain (documented, not silent): the **MinIO adapter has not
+been run against a live bucket** (no Docker daemon), public covers are app-mediated,
+there is no image-derivative or orphan sweep job, and admin moderation has **no
+queue UI**. Phase 6 adds its own honest limits: no headless browser, so a real
+install prompt, service-worker lifecycle and background push were not executed; no
+live push service was called (the provider port double drives retry tests); and
+ICS import into two calendar apps remains manual. Payments, a scheduled
+occurrence top-up job and an admin panel remain later phases. `scripts/seed-dev.mjs`
+seeds two events and one community into a **non-production** database only.
 
 ## 0. UI Redesign phase — Persian-first discovery interface (implemented)
 
@@ -365,3 +364,52 @@ derivatives, no admin queue UI, no attachments, no orphan sweep, and no unarchiv
 endpoint. A block hides interactions without revealing itself; admins still have
 no DM read endpoint. These are stated in ERD §5, DOMAIN-MODEL §14,
 API-CONTRACTS §10 and ADR-0011.
+
+
+## 0.4 Phase 6 — notifications, Web Push and PWA (implemented)
+
+Phase 6 turns the Phase 4/5 `notify()` calls into a user-facing notification
+system and adds the installable app shell. It does not change authentication,
+event/community permissions, the token system or locale routing.
+
+**Data model.** Migration `0004_notifications_pwa.sql` adds
+`notification_preferences`, `push_subscriptions` and `push_deliveries` (ERD §6).
+The `notifications` row and its privacy invariants are unchanged. `system_settings`
+is deliberately not added: VAPID presence is the push feature flag.
+
+**Backend.** `server/services/notifications.ts` now writes the push outbox in the
+same transaction as the notification and returns unread counts/preferences.
+`server/services/push/` holds the `PushProvider` port, a `web-push` adapter, content
+localization, subscription lifecycle and a `FOR UPDATE SKIP LOCKED` dispatcher.
+`server/plugins/push-dispatch.ts` runs the worker in-process when VAPID is
+configured. Six routes cover push config, subscriptions, unread count and
+preferences (API-CONTRACTS §11). API errors stay honest: disabled push answers
+`503 push_not_configured`; provider failures are recorded in the outbox and never
+fail the triggering mutation; only a provider 2xx marks a delivery `sent`.
+
+**Frontend.** `/notifications` is the private notification centre with unread
+badge, filters, mark-one/mark-all and a preferences panel. `/app/preferences` gains
+per-type push switches, browser subscription control and an install prompt.
+`LayoutOfflineBanner` reports loss of connectivity. The app shell now has a
+notification destination and a header bell. `UiAppIcon` gained `bell`.
+
+**PWA.** `/manifest.webmanifest` is brand-config driven; `scripts/pwa-icons.mjs`
+generates 192/512/any, 512 maskable and 180 Apple icons from the single source.
+`public/sw.js` is served no-store, never touches `/api/` or non-GET requests, caches
+HTML only for an explicit public allowlist, and falls back to a bilingual
+`/offline.html`. Subscription rotation is re-saved while permission remains
+granted.
+
+**Tests and verification.** See AC-P6 for criterion-by-criterion evidence.
+**116 unit tests / 17 files**, **84 integration tests / 10 files** (the new
+`notifications-push.test.ts` covers generation, preferences, read state,
+subscription ownership, provider-confirmed send, retry/backoff, 410 revocation,
+mute-at-queue and mute-at-dispatch), and `pnpm ui:check` **106/106** including
+manifest/icon/SW/offline assertions. `pnpm check` is green and `.output` builds.
+No Docker/CI/browser run, as in earlier phases.
+
+**Deliberate limits recorded in docs.** No reminder push (calendar `VALARM` owns
+reminders), no e-mail/digest notifications, no per-device labels or admin push tool,
+and no authenticated per-user ICS feed (D-14 chose the public event feed). Push
+delivery is at-least-once; a crash between provider acceptance and the database mark
+can duplicate a notification, which the same `tag` replaces visibly.

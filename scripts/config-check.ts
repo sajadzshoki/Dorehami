@@ -28,6 +28,13 @@ const MEDIA_SAMPLE = {
   MINIO_ACCESS_KEY: 'placeholder-access-key',
   MINIO_SECRET_KEY: 'placeholder-secret-key',
 } as const
+// Phase 6: push is optional, but if enabled all three VAPID values are required.
+const PUSH_SAMPLE = {
+  // Correct base64url decoded lengths; not real VAPID keys.
+  VAPID_PUBLIC_KEY: 'A'.repeat(87),
+  VAPID_PRIVATE_KEY: 'A'.repeat(43),
+  VAPID_SUBJECT: 'mailto:ops@example.test',
+} as const
 let cases = 0
 
 function expectOk(name: string, env: Record<string, string | undefined>): void {
@@ -77,6 +84,40 @@ expectFailure(
     MEDIA_DRIVER: 'memory',
   },
   'MEDIA_DRIVER',
+)
+expectOk('production with push enabled', {
+  NODE_ENV: 'production',
+  APP_BASE_URL: 'https://example.test',
+  DATABASE_URL: SECRET_SAMPLE,
+  ...AUTH_SAMPLE,
+  ...MEDIA_SAMPLE,
+  ...PUSH_SAMPLE,
+})
+expectFailure(
+  'production half VAPID configuration',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
+    ...MEDIA_SAMPLE,
+    ...PUSH_SAMPLE,
+    VAPID_PRIVATE_KEY: undefined,
+  },
+  'VAPID_PRIVATE_KEY',
+)
+expectFailure(
+  'production VAPID keys without subject',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
+    ...MEDIA_SAMPLE,
+    ...PUSH_SAMPLE,
+    VAPID_SUBJECT: undefined,
+  },
+  'VAPID_SUBJECT',
 )
 expectFailure(
   'production missing DATABASE_URL',

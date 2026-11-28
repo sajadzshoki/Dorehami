@@ -15,6 +15,8 @@ const { t } = useI18n()
 
     <LayoutAppHeader />
 
+    <LayoutOfflineBanner />
+
     <!-- The bottom island floats over the page, so the page needs enough bottom
        room to scroll its last element clear of it on a phone. -->
     <main id="main-content" class="flex-1 pb-[var(--layout-bottom-offset)] md:pb-0" tabindex="-1">

@@ -81,3 +81,25 @@ hardening pass starts from facts instead of assumptions.
 - **Configuration.** Production requires `MEDIA_DRIVER=minio` plus endpoint and
   credentials; the memory adapter is rejected at boot (`config.test.ts`,
   `scripts/config-check.ts`).
+
+## Phase 6 additions — notifications, push and service worker
+
+- **Secrets.** `VAPID_PRIVATE_KEY` is server-only and never returned or logged;
+  `VAPID_PUBLIC_KEY` is public by design. Push endpoints are capabilities: the API
+  returns endpoints without `p256dh`/`auth`, and an endpoint is bound to one account.
+- **Content.** Notification payloads/push copies contain ids, enums, timestamps,
+  event title and changed values already visible to the recipient. Message bodies,
+  attendee identities, phones and join URLs are excluded; `push-content.test.ts`
+  plants private content and asserts it is not echoed.
+- **Links.** Internal paths only; `safeLinkPath` and the service worker both reject
+  absolute/scheme-relative/backslash/control-character URLs and default to `/`.
+- **Cache privacy.** `/sw.js` never handles `/api/` or non-GET, caches HTML only for
+  an explicit public allowlist, and is served no-store. The Cache API is treated as
+  shared across logout. Private page HTML (app, notifications, messages, me,
+  organizer, admin, community manage) is served `private, no-store` with
+  `x-robots-tag: noindex` by `server/middleware/private-pages.ts`.
+- **Delivery honesty.** `sent` requires a provider 2xx; failures/retries are stored
+  as short codes. Push is optional (VAPID), and a half VAPID configuration fails
+  validation rather than silently falling back.
+- **Residual:** browser-level cache/service-worker behaviour after logout needs a
+  Phase 8 device audit (no browser in this environment).

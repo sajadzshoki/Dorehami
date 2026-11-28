@@ -66,12 +66,13 @@ D-01 approved as Option C (ADR-0018), Phase 0.1 audit approved as documentation 
 - **Acceptance:** AC-COMM/AC-DM lines pass; J3/J5 e2e green.
 - **Docs:** DOMAIN-MODEL §6–7 as-built, D-13/D-05/D-07 closure.
 
-## Phase 6 — Notifications, PWA, calendar polish
+## Phase 6 — Notifications, PWA, calendar polish — **implemented (2026-10-14)**
 - **Prereqs:** Phases 4–5 domain events exist.
 - **Scope:** in-app notifications for all defined triggers, push subscriptions + dispatch + preferences (VAPID), PWA installability + service worker per ADR-0014, ICS across calendar apps (D-14 policy), notification link-safety.
 - **Tests:** preference matrix (no push when disabled/unsubscribed), offline shell behavior, ICS import checks, T-21 link-injection test.
 - **Acceptance:** AC-NOTIF/PWA lines pass.
 - **Docs:** ADR-0014 validation, ENVIRONMENT (VAPID entries) final.
+- **As built:** migration `0004_notifications_pwa.sql`; `push_deliveries` transactional outbox with confirmed-only `sent`, 60 s/300 s retries and 404/410 revocation; `/notifications` centre and preferences; dynamic manifest, generated icons, allowlist-only service worker and bilingual offline page; ICS `VALARM`. D-14 closed as a public published-event feed; Dorehami sends no reminder push. Evidence: AC-P6 (116 unit / 84 integration / 106 UI checks). Real browser install/push and two-calendar-app import remain a Phase 8 device check.
 
 ## Phase 7 — Organizer workspace & administration panel
 - **Prereqs:** Phases 4–6 (all moderated entities exist).

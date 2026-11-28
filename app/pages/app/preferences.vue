@@ -87,6 +87,10 @@ const profileFacts = computed(() => [
           </div>
         </section>
 
+        <NotificationsPreferencesPanel />
+
+        <UiInstallPrompt />
+
         <!-- Language -->
         <section class="rounded-xl bg-raised p-4 ring-1 ring-subtle-line/70 sm:p-5" aria-labelledby="language-heading">
           <h2 id="language-heading" class="flex items-center gap-2 text-sm font-extrabold text-ink">

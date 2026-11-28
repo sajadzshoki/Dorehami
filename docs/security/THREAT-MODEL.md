@@ -67,3 +67,28 @@ server-generated, the bucket is private, signed URLs expire, and the content rou
 re-checks visibility. T-14: reports are rate-limited (10/day), deduplicated, and
 accepted only for visible targets. **Gap, not waived:** no live MinIO bucket-policy
 test (no Docker daemon) and no AV scan; both stay open for deployment.
+
+## Phase 6 verification note
+
+Notifications and the PWA shell are covered by `notifications-push.test.ts`,
+`push-content.test.ts` and `pwa-assets.test.ts`. **T-21:** links are internal
+validated paths (`safeLinkPath` rejects `//`, absolute URLs, backslashes and control
+characters); the service worker independently re-validates the push URL and defaults
+to `/`; push copy never interpolates user-supplied URLs. Message notifications carry
+the conversation id only (existing test), and the new push content test plants a
+message body/sender in the payload and proves it is not echoed. **T-07:** push
+payloads contain the event title the recipient may already see, never attendee
+identities, phone numbers or join URLs. **T-22:** VAPID is all-or-nothing; half a
+configuration fails validation, and the production mock check still covers SMS.
+**Cache privacy (new surface):** the Cache API survives sign-out, so `/sw.js`
+explicitly never handles `/api/` or non-GET requests and caches HTML only for an
+allowlist of public routes; app, notifications, organizer, messages and admin are
+excluded. `ui:check` and `pwa-assets.test.ts` are the guard, not a code-review
+promise. Subscriptions are capability URLs: the API lists endpoints but never
+returns `p256dh`/`auth`, and an endpoint cannot be claimed by another account.
+
+**Residual risk, not waived:** without a headless browser the service worker's
+runtime behaviour and the browser's own HTTP cache after logout were not inspected.
+A Phase 8 device pass must confirm (a) an installed app opened after logout shows the
+sign-in state, (b) no private navigation is served from `dorehami-v1-public`, and
+(c) Android Chrome install and iOS Add-to-Home-Screen behave as documented.

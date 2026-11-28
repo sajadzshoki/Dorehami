@@ -54,6 +54,11 @@ describe('iCalendar export', () => {
     expect(ics).toContain('URL:https://dorehami.example/events/rooftop-tea')
   })
 
+  it('includes a one-hour display reminder in each session', () => {
+    expect(ics).toContain('BEGIN:VALARM\r\nTRIGGER:-PT60M\r\nACTION:DISPLAY')
+    expect(ics).toContain('X-DOREHAMI-REMINDER:PT60M')
+  })
+
   it('escapes text and never includes the join URL', () => {
     expect(ics).toContain('SUMMARY:چای روی بام\\, با موسیقی')
     expect(ics).not.toContain('meet.example')

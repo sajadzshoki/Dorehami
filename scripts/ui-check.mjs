@@ -47,6 +47,7 @@ const ROUTES = [
   '/design',
   '/app',
   '/app/preferences',
+  '/notifications',
   '/login',
   '/organizer',
   '/me/registrations',
@@ -93,7 +94,9 @@ for (const locale of LOCALES) {
     if (deadLinks.length > 0) problems.push(`${deadLinks.length} placeholder links`)
     if (
       /href="\/[^"]*"/.test(html) &&
-      new RegExp(`href="/(?!${LOCALES.map((entry) => entry.code).join('|')}|api|_nuxt|favicon)`).test(html)
+      new RegExp(
+        `href="/(?!${LOCALES.map((entry) => entry.code).join('|')}|api|_nuxt|favicon|manifest|icons|brand|offline|sw)`,
+      ).test(html)
     ) {
       problems.push('locale-unprefixed internal link')
     }
@@ -324,6 +327,55 @@ if (homeCssUrl) {
 // Unknown routes hit the error boundary, not a stack trace.
 const missing = await get('/en/does-not-exist')
 record('unknown route returns 404', missing.status === 404, `status ${missing.status}`)
+
+// ---------------------------------------------------------------- PWA (Phase 6)
+const manifestResponse = await fetch(`${BASE}/manifest.webmanifest`)
+const manifest = manifestResponse.ok ? await manifestResponse.json() : null
+record(
+  'the web app manifest is installable',
+  manifestResponse.status === 200 &&
+    manifest?.display === 'standalone' &&
+    manifest?.start_url === '/fa/app' &&
+    Array.isArray(manifest?.icons) &&
+    manifest.icons.some((icon) => icon.sizes === '192x192') &&
+    manifest.icons.some((icon) => String(icon.purpose).includes('maskable')),
+  `${manifestResponse.status}, ${manifest?.icons?.length ?? 0} icons`,
+)
+const iconResponse = await fetch(`${BASE}/icons/icon-512.png`)
+record(
+  'the manifest 512px icon is served as PNG',
+  iconResponse.status === 200 && iconResponse.headers.get('content-type')?.includes('image/png'),
+  `status ${iconResponse.status}`,
+)
+const swResponse = await fetch(`${BASE}/sw.js`)
+const sw = swResponse.ok ? await swResponse.text() : ''
+record(
+  'the service worker is served revalidated and excludes the API/private shell',
+  swResponse.status === 200 &&
+    /no-cache|no-store/.test(swResponse.headers.get('cache-control') ?? '') &&
+    sw.includes("url.pathname.startsWith('/api/')") &&
+    sw.includes('isCacheableNavigation') &&
+    !/isCacheableNavigation[\s\S]{0,400}\/app/.test(sw),
+  `status ${swResponse.status}`,
+)
+const offline = await get('/offline.html')
+record(
+  'the offline fallback is bilingual and self-contained',
+  offline.status === 200 && offline.html.includes('اتصال اینترنت قطع است') && offline.html.includes('You are offline'),
+  `status ${offline.status}`,
+)
+record(
+  'the document head links the manifest and Apple touch icon',
+  home.includes('rel="manifest"') && home.includes('/icons/apple-touch-icon.png'),
+  'install metadata',
+)
+const privatePage = await fetch(`${BASE}/fa/notifications`)
+record(
+  'private page HTML is not shared-cacheable',
+  /private/.test(privatePage.headers.get('cache-control') ?? '') &&
+    /no-store/.test(privatePage.headers.get('cache-control') ?? ''),
+  privatePage.headers.get('cache-control') ?? 'missing',
+)
 
 const failed = results.filter((result) => !result.ok).length
 console.log(JSON.stringify({ checks: results.length, failed }, null, 2))

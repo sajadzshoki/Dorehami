@@ -29,6 +29,13 @@
       "when": 1795875253877,
       "tag": "0003_communities_social",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795889403538,
+      "tag": "0004_notifications_pwa",
+      "breakpoints": true
     }
   ]
 }
