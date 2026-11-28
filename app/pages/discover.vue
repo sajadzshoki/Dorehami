@@ -347,7 +347,12 @@ const resultLabel = computed(() =>
           </div>
         </div>
 
-        <!-- Loading: real skeletons shaped like the cards they replace. -->
+        <!-- Loading: real skeletons shaped like the cards they replace, plus the
+             shared ring so the wait is visible before the skeletons paint. -->
+        <p v-if="pending" class="mb-3 inline-flex items-center gap-2 text-xs font-medium text-muted">
+          <UiAppLoader :size="15" />
+          {{ t('common.loading') }}
+        </p>
         <div v-if="pending" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div v-for="index in 6" :key="index" class="overflow-hidden rounded-lg bg-raised ring-1 ring-subtle-line/70">
             <div class="skeleton-shimmer aspect-[4/3] w-full" />

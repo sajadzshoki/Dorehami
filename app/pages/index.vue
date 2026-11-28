@@ -55,10 +55,12 @@ function search() {
 }
 
 const quickFilters = [
-  { category: 'music' as const, labelKey: 'home.quickFilters.music' },
-  { category: 'outdoors' as const, labelKey: 'home.quickFilters.outdoors' },
-  { category: 'learning' as const, labelKey: 'home.quickFilters.learning' },
-  { category: 'food' as const, labelKey: 'home.quickFilters.food' },
+  // Reuse the one category vocabulary instead of a second set of labels that can
+  // drift from /discover and the rest of the product.
+  { category: 'music' as const, labelKey: 'category.music' },
+  { category: 'outdoors' as const, labelKey: 'category.outdoors' },
+  { category: 'learning' as const, labelKey: 'category.learning' },
+  { category: 'food' as const, labelKey: 'category.food' },
 ]
 
 const steps = ['one', 'two', 'three'] as const

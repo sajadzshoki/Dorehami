@@ -11,7 +11,7 @@
  * so a palette or copy edit that breaks the contract fails the build instead of
  * quietly shipping. Run with `node scripts/token-check.mjs`.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const results = []
@@ -299,6 +299,39 @@ const untranslated = faKeys.filter(
   (key) => key in en && fa[key] === en[key] && /[a-z]/i.test(en[key]) && !INTENTIONALLY_IDENTICAL.has(key),
 )
 record('Persian copy is not a copy of the English string', untranslated.length === 0, untranslated.join(', ') || 'none')
+
+// Every key the components ask for must exist. `vue-i18n` renders the key path
+// itself when a message is missing, which is how untranslated section headings
+// reach production looking like `home.rails.onlineTitle`; this check closes that
+// gap at build time instead of leaving it to a visual review.
+const usedKeys = new Set()
+for (const file of ['app', 'i18n']) {
+  const walk = (dir) => {
+    for (const entry of readdirSync(`${ROOT}/${dir}`, { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue
+      const path = `${dir}/${entry.name}`
+      if (entry.isDirectory()) {
+        walk(path)
+        continue
+      }
+      if (!/\.(vue|ts)$/.test(entry.name)) continue
+      const source = readFileSync(`${ROOT}/${path}`, 'utf8')
+      for (const match of source.matchAll(/\$?\bt\(\s*['"]([\w.]+)['"]/g)) usedKeys.add(match[1])
+      for (const match of source.matchAll(/(?:labelKey|titleKey):\s*['"]([\w.]+)['"]/g)) usedKeys.add(match[1])
+      // Discovered message keys (`t(`theme.${preference}`)`) are listed by hand in
+      // the allow-list below; everything literal must resolve.
+    }
+  }
+  walk(file)
+}
+// Keys composed at runtime from a known set of values.
+for (const key of ['theme.light', 'theme.dark', 'theme.system']) usedKeys.add(key)
+const undefinedKeys = [...usedKeys].filter((key) => !(key in fa) || !(key in en)).sort()
+record(
+  'every translation key used by the app is defined in both locales',
+  undefinedKeys.length === 0,
+  undefinedKeys.join(', ') || `${usedKeys.size} keys referenced`,
+)
 
 // ------------------------------------------------------------ brand config
 const brand = readFileSync(`${ROOT}/app/config/brand.ts`, 'utf8')

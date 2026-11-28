@@ -25,16 +25,19 @@ const { isRtl } = useDirection()
 </script>
 
 <template>
-  <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-    <div class="min-w-0">
+  <!-- The title block and the actions share a row when they fit and wrap when they
+       do not. The controls `shrink-0` and the title `min-w-0` keep a long heading
+       from pushing the rail arrows off-screen on a 320px phone. -->
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+    <div class="min-w-0 flex-1 basis-[12rem]">
       <p v-if="kicker" class="mb-1 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-brand-strong">
         {{ kicker }}
       </p>
-      <h2 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{{ title }}</h2>
+      <h2 class="text-xl font-extrabold tracking-tight text-balance text-ink sm:text-3xl">{{ title }}</h2>
       <p v-if="hint" class="mt-1 text-sm text-muted">{{ hint }}</p>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex shrink-0 items-center gap-2">
       <slot name="action" />
       <NuxtLink
         v-if="to"

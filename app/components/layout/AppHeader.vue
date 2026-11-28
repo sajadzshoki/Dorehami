@@ -87,9 +87,16 @@ function onEscape(event: KeyboardEvent) {
         </NuxtLink>
       </nav>
 
+      <!-- On a phone the bottom island owns primary navigation, so the header keeps
+           only brand and search (plus the account link, which the island does not
+           carry). Theme and language live in the island-adjacent disclosure panel
+           and on desktop. -->
       <div class="flex items-center gap-1.5 max-md:ms-auto">
-        <UiAppLocaleSwitcher class="hidden sm:flex" />
-        <UiAppThemeToggle />
+        <!-- Wrappers, not classes on the components: a `hidden` passed alongside the
+             component's own `flex`/`grid` is a same-specificity conflict whose winner
+             depends on stylesheet order. -->
+        <div class="hidden md:block"><UiAppLocaleSwitcher /></div>
+        <div class="hidden md:block"><UiAppThemeToggle /></div>
         <UiAppButton
           :to="localePath('/app')"
           variant="secondary"
@@ -162,9 +169,14 @@ function onEscape(event: KeyboardEvent) {
             {{ t('app.preview') }}
           </NuxtLink>
 
-          <div class="mt-3 flex items-center justify-between gap-3 border-t border-subtle-line pt-3 sm:hidden">
+          <!-- On a phone the island owns navigation, so the disclosure carries the
+               two controls the island does not: appearance and language. -->
+          <div
+            class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-subtle-line pt-3 md:hidden"
+          >
             <span class="text-xs font-medium text-subtle">{{ t('common.language') }}</span>
             <UiAppLocaleSwitcher />
+            <UiAppThemeToggle />
           </div>
         </div>
       </div>

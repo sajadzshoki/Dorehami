@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Dorehami">
-  <rect width="32" height="32" rx="8" fill="#253d35"/>
-  <path d="M10 12.5h7.2c3.2 0 5.3 1.6 5.3 4.1 0 2.6-2.1 4.2-5.3 4.2h-2.4" fill="none" stroke="#f7f4ed" stroke-width="3.1" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dorehami">
+  <defs>
+    <clipPath id="crop"><rect x="10" y="10" width="52" height="52" rx="4" /></clipPath>
+  </defs>
+  <image href="/brand/mark-256.webp" width="64" height="64" clip-path="url(#crop)" />
 </svg>

@@ -44,22 +44,30 @@ no user data, and the page says so in visible copy. Auth is a later phase.
 **Public (`app/layouts/default.vue`)**
 
 - Skip link → `#main-content`; `<main>` is the single content landmark.
-- Sticky, translucent header: wordmark (two overlapping rings), desktop pill search
+- Sticky, translucent header: wordmark (the supplied brand mark, `UiAppMark`),
+  desktop pill search
   that submits to `/discover?q=…`, five destinations with an active underline,
   language switcher, theme toggle, shell-preview link, and a mobile disclosure with
   its own search field.
-- Mobile bottom tab bar (`AppBottomNav`) with **four** destinations — discover,
-  calendar, communities, my events — 68 px targets, safe-area padding, and a soft
-  brand pill behind the active icon. Hidden from `md` up, where the header nav takes
-  over; the two are never visible at once.
+- Floating bottom island (`AppBottomNav`), the selected Concept 4: a white rounded
+  container (`max-w-[26rem]`) floating 14 px above `env(safe-area-inset-bottom)`
+  with **five** destinations in reading order — my events, communities, **home**,
+  calendar, discover. Home is a raised `#ff3030` rounded-square tile that breaks the
+  bar's top edge, carries white Tabler `home`, and has two decorative red strokes
+  off its top-right (`aria-hidden`, `pointer-events-none`). Every tab is a ≥56 px
+  cell with an icon over a label; the active one gets a soft brand pill, a bolder
+  label and `aria-current="page"`. Hidden from `md` up, where the header nav takes
+  over; the two are never visible at once. `--layout-bottom-offset` (bar + gap +
+  the raised tile + safe area) is the single value pages use for bottom clearance.
 - Footer: brand, tagline, the honest scope note, two link groups.
 - One toast region (`AppToaster`), polite live region.
 
 **Authenticated (`app/layouts/app.vue`)**
 
 - Compact top bar (wordmark, “Preview” badge, language, theme, back to site, avatar).
-- Desktop sidebar with the two account sections; mobile bottom tabs (two sections +
-  back to site).
+- Desktop sidebar with the two account sections; below `lg` the same floating
+  island carries them plus “back to site”, so the account shell does not introduce a
+  second navigation pattern.
 - An informational alert states that this is a shell preview and that nothing is
   read or stored. `noindex` on both app pages.
 
@@ -101,6 +109,8 @@ directory-prefix trap: `ui/AppIcon.vue` is `UiAppIcon`, `layout/AppLogo.vue` is
 | `AppBadge` / `AppAlert` | Status colour + label; alerts map to `role="status"` or `role="alert"` |
 | `AppAvatar` | Deterministic initials fallback, optional ring for photography |
 | `AppSkeleton` / `AppToaster` | `aria-hidden` shimmer; queued toasts that pause on hover/focus |
+| `AppLoader` | The one loading indicator: an inline SVG ring on `currentColor`, used by buttons, `AppLoadingShell`, the design page and the discovery pending state. Swapping the `<path>` adopts final artwork without touching callers |
+| `AppMark` | The supplied brand artwork from `public/brand/` (`scripts/brand-mark.mjs` trims and emits 512/256 WebP + the touch icon); the header, footer and browser icon read the same source |
 | `AppEmptyState` / `AppErrorState` | Explain the state and offer a real next action |
 | `AppThemeToggle` / `AppLocaleSwitcher` | Light → dark → system; real locale links with `hreflang` |
 | `AppIcon` | One set: `@tabler/icons-vue`, 24px grid, uniform 1.75 stroke, ~70 named glyphs with filled variants for selected states |
@@ -148,7 +158,7 @@ region) and `app/error.vue` (root boundary for 404 and 500, locale-aware,
 | `pnpm tokens:check` | Tokens resolve in both themes; **21 colour pairs per theme** meet WCAG 2.2 AA; `--brand` is exactly `#ff3030` and the fill is the AA step; brand config matches the CSS; locale files have identical keys and placeholders; no copied Persian strings |
 | `pnpm test:unit` | Date/calendar logic: Nowruz boundary, Jalali leap years, month lengths, grid alignment, Persian digits, month rollover |
 | `pnpm test:integration` | Database and migration behaviour (unchanged by the redesign) |
-| `pnpm ui:check` | **70 assertions** over both locales and 12 routes: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary, `#ff3030` in the shipped CSS, responsive and **non-repeated** local imagery, server-rendered discovery results, layout variety, no emoji, no untranslated English on Persian pages, and no utility class the shipped stylesheet fails to define |
+| `pnpm ui:check` | **76 assertions** over both locales and 12 routes: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary, `#ff3030` in the shipped CSS, responsive and **non-repeated** local imagery, server-rendered discovery results, layout variety, no emoji, no untranslated English on Persian pages, no utility class the shipped stylesheet fails to define, the floating five-slot island in the required order, the raised brand home tab, non-interactive decorative strokes, the shared SVG loader, and the served brand mark |
 
 `pnpm ui:check` needs a running production build:
 

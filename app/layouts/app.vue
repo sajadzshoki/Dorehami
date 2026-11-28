@@ -51,7 +51,7 @@ const isActive = (to: string) => route.path === to
       </div>
     </header>
 
-    <div class="page-container flex-1 py-6 lg:py-8">
+    <div class="page-container flex-1 py-6 pb-[var(--layout-bottom-offset)] lg:py-8 lg:pb-8">
       <div class="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <!-- Desktop navigation. Hidden below lg, where the bottom tabs take over. -->
         <nav :aria-label="t('app.shellLabel')" class="hidden lg:block">
@@ -82,33 +82,43 @@ const isActive = (to: string) => route.path === to
       </div>
     </div>
 
-    <!-- Mobile tab bar for the authenticated shell (two sections + back to site). -->
+    <!-- Mobile navigation for this shell. It is the same floating island as the
+         public bar, not a second pattern: the account sections are its destinations. -->
     <nav
       :aria-label="t('app.shellLabel')"
-      class="fixed inset-x-0 bottom-0 z-40 border-t border-subtle-line bg-raised/96 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
+      class="fixed inset-x-0 bottom-[var(--layout-bottom-offset)] z-40 px-3 lg:hidden"
     >
-      <ul class="grid grid-cols-3">
-        <li v-for="section in sections" :key="section.id">
-          <NuxtLink
-            :to="section.to"
-            :aria-current="isActive(section.to) ? 'page' : undefined"
-            class="flex h-[var(--layout-bottom-nav)] flex-col items-center justify-center gap-1 text-2xs font-medium"
-            :class="isActive(section.to) ? 'text-brand' : 'text-muted'"
-          >
-            <UiAppIcon :name="section.icon" :size="20" />
-            {{ section.label }}
-          </NuxtLink>
-        </li>
-        <li>
-          <NuxtLink
-            :to="localePath('/')"
-            class="flex h-[var(--layout-bottom-nav)] flex-col items-center justify-center gap-1 text-2xs font-medium text-muted"
-          >
-            <UiAppIcon name="globe" :size="20" />
-            {{ t('app.backToSite') }}
-          </NuxtLink>
-        </li>
-      </ul>
+      <div
+        class="mx-auto flex h-[var(--layout-bottom-nav)] w-full max-w-[26rem] items-stretch rounded-[calc(var(--radius-pill)+2px)] border border-subtle-line bg-raised shadow-2"
+      >
+        <ul class="grid flex-1 grid-cols-3 items-center">
+          <li v-for="section in sections" :key="section.id">
+            <NuxtLink
+              :to="section.to"
+              :aria-current="isActive(section.to) ? 'page' : undefined"
+              class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.6rem] font-semibold"
+              :class="isActive(section.to) ? 'text-ink' : 'text-muted'"
+            >
+              <span
+                class="grid h-6 w-8 place-items-center rounded-pill transition-colors"
+                :class="isActive(section.to) ? 'bg-brand-soft text-brand-strong' : ''"
+              >
+                <UiAppIcon :name="section.icon" :size="20" :stroke="isActive(section.to) ? 2 : 1.7" />
+              </span>
+              {{ section.label }}
+            </NuxtLink>
+          </li>
+          <li>
+            <NuxtLink
+              :to="localePath('/')"
+              class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.6rem] font-semibold text-muted"
+            >
+              <span class="grid h-6 w-8 place-items-center"><UiAppIcon name="globe" :size="20" :stroke="1.7" /></span>
+              {{ t('app.backToSite') }}
+            </NuxtLink>
+          </li>
+        </ul>
+      </div>
     </nav>
 
     <UiAppToaster />

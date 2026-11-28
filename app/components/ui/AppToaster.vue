@@ -13,7 +13,7 @@ const tones: Record<'info' | 'success' | 'danger', string> = {
 
 <template>
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(var(--layout-bottom-nav)+1rem)] z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(var(--layout-bottom-offset)+0.5rem)] z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end"
     role="region"
     :aria-label="$t('a11y.notification')"
   >

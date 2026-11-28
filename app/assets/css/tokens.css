@@ -135,7 +135,15 @@
   --layout-max: 1240px;
   --layout-gutter: clamp(1rem, 4vw, 2.5rem);
   --layout-header: 72px;
-  --layout-bottom-nav: 68px;
+  --layout-bottom-nav: 64px;
+  /* Gap between the floating bottom island and the safe-area edge. */
+  --layout-float: 14px;
+  /* Bottom island as one value — the bar, the gap, the raised home button that
+     breaks the bar's top edge, and the phone's gesture inset — so a page's bottom
+     padding cannot drift from the bar it clears. */
+  --layout-bottom-offset: calc(
+    var(--layout-bottom-nav) + var(--layout-float) + 2rem + env(safe-area-inset-bottom, 0px)
+  );
   --layout-measure: 68ch;
 
   /* ======== semantic layer — light theme (default) ======================== */

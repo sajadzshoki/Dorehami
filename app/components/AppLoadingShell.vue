@@ -13,6 +13,9 @@ const { t } = useI18n()
         <div class="mt-3"><UiAppSkeleton :lines="3" height="0.75rem" /></div>
       </div>
     </div>
-    <span class="sr-only">{{ t('common.loading') }}</span>
+    <div class="mt-8 flex items-center justify-center gap-2 text-sm font-medium text-muted">
+      <UiAppLoader :size="18" />
+      {{ t('common.loading') }}
+    </div>
   </div>
 </template>

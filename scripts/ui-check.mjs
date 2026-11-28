@@ -141,8 +141,55 @@ record(
 )
 record(
   'bottom navigation is present for small screens',
-  /pb-\[env\(safe-area-inset-bottom\)\]/.test(home) || /fixed inset-x-0 bottom-0/.test(home),
+  /class="nav-island fixed inset-x-0 z-40 px-3 md:hidden"/.test(home),
   'AppBottomNav',
+)
+
+// The floating bar of the selected design: five destinations in reading order,
+// the home tab raised out of the strip, and decoration that is not focusable.
+record(
+  'the bottom bar is a floating island above the safe area',
+  /nav-island|bottom-\[var\(--layout-bottom-offset\)\]/.test(home) && /bg-raised shadow-2/.test(home),
+  'AppBottomNav',
+)
+// The desktop header shares the `Main navigation` label, so slice the island by
+// its own fixed offset instead of the first matching nav.
+const islandStart = home.indexOf('class="nav-island fixed')
+const navOrder = home.slice(islandStart, home.indexOf('</nav>', islandStart))
+const tabOrder = [...navOrder.matchAll(/href="\/en\/(app|communities|calendar|discover)"/g)].map((match) => match[1])
+record(
+  'the five destinations are present in the required order',
+  ['app', 'communities', 'calendar', 'discover'].every((tab) => tabOrder.includes(tab)) &&
+    navOrder.indexOf('/en/app') < navOrder.indexOf('/en/communities') &&
+    navOrder.indexOf('/en/calendar') < navOrder.indexOf('/en/discover'),
+  tabOrder.join(' → '),
+)
+record(
+  'the home tab is the raised, brand-coloured one',
+  /aria-label="Home"/.test(home) &&
+    /bg-brand text-brand-on/.test(home) &&
+    /-translate-y-\[calc\(50%\+2px\)\]/.test(home),
+  'raised tile',
+)
+record(
+  'the decorative strokes are hidden from assistive tech and do not take clicks',
+  /decorative pointer-events-none absolute/.test(home) && /viewBox="0 0 16 16"[^>]*aria-hidden="true"/.test(home),
+  'svg aria-hidden',
+)
+const designPage = (await get('/fa/design')).html
+const markResponse = await fetch(`${BASE}/brand/mark-512.webp`)
+record(
+  'loading states use the shared svg loader, not a second spinner',
+  /animate-spin/.test(designPage) && !/loader-2/.test(designPage),
+  'UiAppLoader',
+)
+
+// The supplied brand artwork replaced the hand-drawn svg in the header, the footer
+// and the browser icon, and it must be reachable in the production build.
+record(
+  'the supplied brand mark is served and used in the shell',
+  markResponse.status === 200 && /\/brand\/mark-512\.webp/.test(home),
+  `${markResponse.status} ${markResponse.headers.get('content-type')}`,
 )
 
 // ---------------------------------------------------------------- redesign ---
@@ -174,11 +221,14 @@ const IMAGE_PAGES = [
 ]
 for (const route of IMAGE_PAGES) {
   const html = (await get(`/fa${route === '/' ? '' : route}`)).html
+  // Only the event photography is under test here: the brand mark in the header is
+  // one shared asset, not a page image, and it is intentionally excluded.
   const sources = [...new Set([...html.matchAll(/<img[^>]*?\ssrc="\/media\/([a-z-]+)\//g)].map((match) => match[1]))]
+  const photography = [...html.matchAll(/<img[^>]+src="\/media\//g)].length
   const withSrcset = [...html.matchAll(/<img[^>]+srcset="([^"]+)"/g)].filter((match) => /\d+w/.test(match[1])).length
   record(
     `local imagery is responsive and never repeated on ${route}`,
-    sources.length > 0 && withSrcset === (html.match(/<img/g)?.length ?? 0),
+    sources.length > 0 && withSrcset === photography,
     `${sources.length} distinct source(s), ${withSrcset} responsive`,
   )
 }

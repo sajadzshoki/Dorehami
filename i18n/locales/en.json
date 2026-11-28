@@ -80,7 +80,8 @@
     "seeAll": "See all",
     "free": "Free",
     "online": "Online",
-    "inPerson": "In person"
+    "inPerson": "In person",
+    "persian": "Persian"
   },
   "a11y": {
     "mainContent": "Main content",
@@ -129,7 +130,18 @@
     },
     "emptyBody": "This build is not connected to real data yet; what you see here is a sample.",
     "weeklyTitle": "One pick every Friday",
-    "weeklyBody": "Each week a few selected gatherings appear here — not hundreds of loosely related options."
+    "weeklyBody": "Each week a few selected gatherings appear here — not hundreds of loosely related options.",
+    "rails": {
+      "soonTitle": "Coming up soon",
+      "soonHint": "What is on in the next few days",
+      "onlineTitle": "Join from anywhere",
+      "onlineHint": "Online gatherings, no commute",
+      "communitiesTitle": "Communities you belong to",
+      "communitiesHint": "Someone is there between gatherings, too"
+    },
+    "quickFilters": {
+      "label": "What are you looking for?"
+    }
   },
   "discover": {
     "title": "What is on tonight?",
@@ -238,7 +250,11 @@
     "noUpcomingBody": "New gatherings show up right here.",
     "noPast": "Nothing has happened yet",
     "membersNote": "This community is a sample; real membership arrives with a later phase.",
-    "backToCommunities": "All communities"
+    "backToCommunities": "All communities",
+    "stats": {
+      "members": "Members",
+      "events": "Gatherings"
+    }
   },
   "about": {
     "title": "What Dorehami is for",

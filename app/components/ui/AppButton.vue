@@ -70,7 +70,7 @@ const sizes: Record<Size, string> = {
     :aria-disabled="isDisabled ? 'true' : undefined"
     :aria-busy="props.loading ? 'true' : undefined"
     :class="[
-      'inline-flex select-none items-center justify-center font-semibold transition-all duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
+      'inline-flex select-none items-center justify-center gap-2 font-semibold transition-all duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
       'disabled:pointer-events-none disabled:opacity-55 aria-disabled:pointer-events-none aria-disabled:opacity-55',
       variants[props.variant],
       sizes[props.size],
@@ -78,7 +78,7 @@ const sizes: Record<Size, string> = {
     ]"
     @click="emit('click', $event)"
   >
-    <UiAppIcon v-if="props.loading" name="spinner" :size="16" class="animate-spin" />
+    <UiAppLoader v-if="props.loading" :size="16" />
     <UiAppIcon v-else-if="props.icon" :name="props.icon" :size="16" />
     <slot />
     <UiAppIcon v-if="props.iconEnd" :name="props.iconEnd" :size="16" />

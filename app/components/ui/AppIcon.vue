@@ -42,6 +42,8 @@ import {
   IconFlame,
   IconHeart,
   IconHeartFilled,
+  IconHome,
+  IconHomeFilled,
   IconInfoCircle,
   IconLayoutGrid,
   IconLink,
@@ -95,6 +97,8 @@ export type IconName =
   | 'alert'
   | 'info'
   | 'sparkles'
+  | 'home'
+  | 'home-filled'
   | 'arrow-left'
   | 'arrow-right'
   | 'arrow-up-left'
@@ -170,6 +174,8 @@ const icons = {
   alert: IconAlertTriangle,
   info: IconInfoCircle,
   sparkles: IconSparkles,
+  home: IconHome,
+  'home-filled': IconHomeFilled,
   'arrow-left': IconArrowLeft,
   'arrow-right': IconArrowRight,
   'arrow-up-left': IconArrowUpLeft,

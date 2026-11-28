@@ -45,8 +45,8 @@ What changed:
   no fetch, no persistence, no API change, no data-model change.
 
 Numbers: `pnpm check` green (lint, typecheck, 36 unit tests, tokens, config, secret
-scan, build); `pnpm tokens:check` 16/16 including **21 contrast pairs per theme**;
-`pnpm ui:check` **70/70** over 12 routes × 2 locales; `pnpm test:integration` 13/13.
+scan, build); `pnpm tokens:check` 17/17 including **21 contrast pairs per theme**;
+`pnpm ui:check` **76/76** over 12 routes × 2 locales; `pnpm test:integration` 13/13.
 
 Deliberate limits: still **no authentication, session, profile, event persistence,
 community, message, notification, API business logic or product-domain table**.
@@ -187,7 +187,7 @@ DOREHAMI_PG_BIN_DIR=… pnpm test:integration   # 13 tests on a throwaway Postgr
 pnpm image:build && pnpm image:verify        # 15 checks; add --compare for reproducibility
 pnpm compose:check                           # 28 checks with COMPOSE_SCHEMA set
 DOREHAMI_PG_BIN_DIR=… pnpm deploy:drill      # 16 checks: deploy, migrate, rollback by digest
-pnpm tokens:check && pnpm ui:check           # 16 + 70 checks for the design system, shells and shipped CSS
+pnpm tokens:check && pnpm ui:check           # 17 + 76 checks for the design system, shells and shipped CSS
 ```
 
 ## Phase 0/0.1/0.2 acceptance checklist

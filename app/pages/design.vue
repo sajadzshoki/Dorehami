@@ -363,6 +363,10 @@ function notify() {
         <div class="rounded-lg border border-subtle-line bg-raised p-5">
           <h3 class="text-sm font-semibold text-ink">{{ t('ui.loading.title') }}</h3>
           <p class="mt-1 text-sm text-muted">{{ t('ui.loading.body') }}</p>
+          <div class="mt-4 flex items-center gap-2 text-sm font-medium text-muted">
+            <UiAppLoader :size="18" />
+            {{ t('common.loading') }}
+          </div>
           <div class="mt-4 flex flex-col gap-3">
             <UiAppSkeleton height="1.25rem" width="50%" />
             <UiAppSkeleton :lines="3" height="0.75rem" />
