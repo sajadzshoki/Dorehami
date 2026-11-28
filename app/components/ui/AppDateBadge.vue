@@ -12,6 +12,8 @@
 const props = withDefaults(
   defineProps<{
     date: string
+    /** IANA zone of the event; the date is rendered in that zone. */
+    timeZone?: string | undefined
     tone?: 'solid' | 'soft' | 'paper' | 'ink'
     /** Mark today's date with a dot (never the only signal: the card says "today"). */
     highlight?: boolean
@@ -21,7 +23,7 @@ const props = withDefaults(
 )
 
 const { locale, t } = useI18n()
-const parts = computed(() => formatEventDate(props.date, locale.value as 'fa' | 'en'))
+const parts = computed(() => formatEventDate(props.date, locale.value as 'fa' | 'en', props.timeZone))
 
 const tones = {
   solid: 'bg-brand text-brand-on',

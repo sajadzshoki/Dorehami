@@ -120,3 +120,24 @@ Concurrency: registration runs in one transaction locking the occurrence row (or
 - Slugs: stable, never recycled; renames keep old slug redirecting (301) for public pages (SEO doc §2).
 - No OTP codes, passwords (plaintext), session tokens (plaintext), or secrets in any table beyond hashes, and never in logs.
 - Personal data minimization: no birthdate/gender/national-id fields in MVP (not required by any flow).
+
+## 4. Phase 4 as-built — event tables
+
+Migration `0002_events.sql` (Drizzle `db/schema.ts` mirrors it). The design above
+is preserved; the deltas are listed here so the diagram is not read as a claim
+that every sketched column exists.
+
+| Table | As built |
+|---|---|
+| `events` | `id, organizer_id → organizer_profiles(user_id) ON DELETE CASCADE, title, description, format, city_id?, venue_text?, online_url?, capacity_default, publication_status, content_locale, slug UNIQUE, timezone, search_text, published_at?, deleted_at?, created_at, updated_at`. **No `community_id`** in Phase 4 (Phase 5 will add it with a composite integrity check). Indexes: organizer, status+published_at, city. Check constraints: format, status, locale, `capacity_default >= 1`. |
+| `event_series` | `id, event_id UNIQUE → events CASCADE, rule jsonb, anchor_at, duration_minutes, timezone, materialized_until, timestamps`. Timezone is stored on both series and event; the series value is what expansion uses. |
+| `event_occurrences` | `id, event_id → events CASCADE, series_id? → event_series SET NULL, starts_at, ends_at, capacity, registered_count, status, revision, individually_edited, cancellation_reason?, cancelled_at?, timestamps`. `UNIQUE(event_id, starts_at)`; partial index on `starts_at WHERE status='scheduled'`; checks for `starts_at < ends_at`, `capacity >= 1`, `0 <= registered_count <= capacity`. |
+| `event_categories` | `(event_id, category_id)` PK, both cascade; index on category. |
+| `event_registrations` | `id, occurrence_id → event_occurrences CASCADE, user_id → users CASCADE, status, registered_at, cancelled_at?, timestamps`. Partial unique index `event_registrations_active_unique` on `(occurrence_id, user_id) WHERE status='confirmed'`; index on `(user_id, status)`. |
+
+Deferred, and therefore absent from the schema: `media_assets`, community links,
+`event_series.series_end_at` (the rule's `until`/`count` covers it), and any
+attendance table (registration is not attendance). `event_occurrences.series_id`
+is a plain FK; the service never assigns an occurrence to a series of another
+event, and the insert paths are the only writers. A database-level composite FK
+is deferred rather than implied.

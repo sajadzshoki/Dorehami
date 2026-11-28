@@ -161,3 +161,90 @@ anonymization job, organizer capability, events, communities, messaging,
 notifications and every `/api/v1` route not listed in §8.2. The interactive
 sign-in/onboarding screens are also **not** part of this phase's build; §8 is the
 contract they will consume when they land.
+
+## 9. Phase 4 as-built — events, discovery, registration
+
+This section describes the event slice that exists today. §8 remains the identity
+contract; the transport rules, cookie, envelope (§2) and stable error codes (§4)
+are unchanged. Routes below were exercised against PostgreSQL 18.6 through the
+built Nitro server and in `tests/integration/events-*.test.ts`.
+
+### 9.1 Endpoints
+
+| Method & path | Auth | Request | Success |
+|---|---|---|---|
+| `GET /api/v1/events` | none | `q, category[], city[], format[], from, to, timezone, sort=soonest\|popular\|newest, page, pageSize` | `200 { data: { items: EventSummary[], total, page, pageSize, hasMore } }` |
+| `GET /api/v1/events/:slug` | optional | — | `200 { data: EventDetail }`; draft/rejected/deleted → `404`; cancelled stays `200` |
+| `GET /api/v1/events/:slug/calendar.ics` | none | — | `200 text/calendar` for all upcoming occurrences |
+| `GET /api/v1/calendar` | none | `from, to, timezone, category[], city[]` (default: today → +60 days) | `200 { data: { days: [{ date, items: [{ event, occurrence }] }], from, to, timezone } }` |
+| `GET /api/v1/organizers/:slug` | none | — | `200 { data: { organizer: { slug, displayName, bio }, events: EventSummary[] } }`; suspended organizer → `404` |
+| `POST /api/v1/occurrences/:id/registrations` | required | `{}` | `201 { data: { registrationId, occurrence } }` |
+| `GET /api/v1/occurrences/:id/attendees` | organizer | — | `200 { data: AttendanceView }` (privacy-filtered names only) |
+| `GET /api/v1/me/registrations` | required | — | `200 { data: { items: RegistrationView[] } }` |
+| `DELETE /api/v1/me/registrations/:id` | required | — | `200 { data: { registrationId, status } }`; foreign id → `404` |
+| `GET /api/v1/me/organizer` | required | — | `200 { data: { profile: OrganizerProfile \| null } }` |
+| `POST /api/v1/me/organizer` | required | `{ displayName?, bio?, slug? }` | `201 { data: { profile } }`; idempotent, 200 on repeat |
+| `GET /api/v1/me/organizer/events` | organizer | — | `200 { data: { items: OrganizerEvent[] } }` (drafts included) |
+| `POST /api/v1/me/organizer/events` | organizer | `EventCreate` | `201 { data: OrganizerEvent }` |
+| `GET /api/v1/me/organizer/events/:id` | organizer (owner) | — | `200 { data: OrganizerEvent }` |
+| `PATCH /api/v1/me/organizer/events/:id` | organizer (owner) | `EventUpdate` | `200 { data: OrganizerEvent }` |
+| `POST /api/v1/me/organizer/events/:id/publish` | organizer (owner) | `{}` | `200 { data: OrganizerEvent }` → `published` or `pending_review` |
+| `POST /api/v1/me/organizer/events/:id/cancel` | organizer (owner) | `{ reason? }` | `200 { data: OrganizerEvent }` |
+| `POST /api/v1/me/organizer/events/:id/occurrences` | organizer (owner) | `{ startsAt, endsAt, capacity? }` | `201 { data: OrganizerEvent }` |
+| `PATCH /api/v1/me/organizer/events/:id/occurrences/:occurrenceId` | organizer (owner) | `{ startsAt?, endsAt?, capacity?, revision }` | `200 { data: OrganizerEvent }`; stale revision → `409 REVISION_CONFLICT` |
+| `POST /api/v1/me/organizer/events/:id/occurrences/:occurrenceId/cancel` | organizer (owner) | `{ reason? }` | `200 { data: OrganizerEvent }` |
+| `PUT /api/v1/me/organizer/events/:id/series` | organizer (owner) | `{ rule, durationMinutes? }` | `200 { data: OrganizerEvent }` |
+| `POST /api/v1/admin/events/:id/review` | platform admin | `{ decision: approve\|reject, reason? }` | `200 { data: OrganizerEvent }` |
+| `GET /api/v1/notifications` | required | `limit?` (default 50) | `200 { data: { items: Notification[] } }` |
+| `POST /api/v1/notifications/read` | required | `{ ids? }` (all when omitted) | `200 { data: { updated: n } }` |
+
+`EventSummary`: `id, slug, title, summary, format, city{slug,nameFa,nameEn}|null,
+categories[], organizer{slug,displayName}, timezone, contentLocale,
+nextOccurrence|null, upcomingOccurrences, publishedAt`.
+`EventDetail` adds `description, venueText, occurrences[], status, viewer
+{ authenticated, registered, canRegister, reason }`.
+`OrganizerEvent` adds `capacityDefault` and `series { rule, anchorAt,
+durationMinutes, materializedUntil } | null`.
+`RegistrationView`: `id, status, registeredAt, cancelledAt, canCancel, occurrence,
+event`.
+
+### 9.2 Query semantics
+
+- `from`/`to` are `YYYY-MM-DD` **local dates in the `timezone` parameter**
+  (default `Asia/Tehran`), compared against each occurrence's local date. A
+  syntactically valid but impossible date (`2026-02-30`) is a validation error
+  (`400`), not an empty result.
+- Category, city and format repeat or comma-parse into lists; an unknown category
+  returns an empty page rather than silently dropping the filter. `pageSize` is
+  capped at 48, `page` at 500.
+- Only `published`, non-deleted events with at least one upcoming `scheduled`
+  occurrence appear in discovery/calendar; `popular` sorts by confirmed seats,
+  `newest` by `published_at`.
+- Search is one normalized `ILIKE '%term%'` per whitespace-separated term (AND)
+  over `events.search_text`, which is maintained on every create/update. The
+  normalizer folds Arabic/Persian yeh and kaf, removes ZWNJ and harakat, unifies
+  alef/teh-marbuta forms and converts Persian/Arabic digits to ASCII (ADR-0010).
+
+### 9.3 Response and cache divergences (recorded, not silent)
+
+- Every event payload carries the event's IANA `timezone`; the client renders
+  dates in that zone and never in the browser's zone. This field was not in the
+  Phase 0 sketch of the contract and is an additive change.
+- `GET /events/:slug/calendar.ics` is a public text endpoint outside the JSON
+  envelope. It contains `UID:<occurrenceId>@dorehami`, UTC `DTSTART`/`DTEND` and
+  no `online_url`; `X-WR-CALNAME` uses the event title.
+- Public discovery and calendar responses carry
+  `Cache-Control: public, max-age=60(, stale-while-revalidate=300)`. Any request
+  with a session cookie is still rendered with viewer fields (`joinUrl`,
+  `registeredByViewer`) and is not shared-cached by the application.
+- Organizer routes answer `403 FORBIDDEN` before body validation, so a
+  non-organizer cannot probe the create/update schema.
+
+### 9.4 Deliberately not implemented in Phase 4
+
+Media upload/cover images (the UI uses the curated local photography; ADR-0011
+remains open), community↔event linking (Phase 5; `events` has no `community_id`
+column yet), organizer profile editing/avatar, admin review **queue UI**, the
+scheduled occurrence top-up job, push notifications, and payment/pricing. Events
+are free in MVP (A-1). The public `/communities` and `/about` pages still render
+Phase 2 presentation content and are not API-backed until Phase 5.

@@ -24,6 +24,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:status": "node --import tsx scripts/db-status.ts",
     "db:check": "drizzle-kit check",
+    "seed:dev": "node scripts/seed-dev.mjs",
     "config:check": "node --import tsx scripts/config-check.ts",
     "scan:secrets": "node --import tsx scripts/secret-scan.ts",
     "verify": "pnpm check && pnpm test:integration",

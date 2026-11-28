@@ -15,6 +15,13 @@
       "when": 1795867468017,
       "tag": "0001_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795871008872,
+      "tag": "0002_events",
+      "breakpoints": true
     }
   ]
 }

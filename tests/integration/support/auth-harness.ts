@@ -41,6 +41,30 @@ import meAccountVerify from '../../../server/api/v1/me/account/verify.post'
 import catalogGet from '../../../server/api/v1/catalog/index.get'
 import profileGet from '../../../server/api/v1/profiles/[id].get'
 import devSmsLast from '../../../server/api/dev/sms/last.get'
+import eventsList from '../../../server/api/v1/events/index.get'
+import eventDetail from '../../../server/api/v1/events/[slug].get'
+import eventIcs from '../../../server/api/v1/events/[slug]/calendar.ics.get'
+import calendarGet from '../../../server/api/v1/calendar/index.get'
+import registerOccurrence from '../../../server/api/v1/occurrences/[id]/registrations.post'
+import attendeesGet from '../../../server/api/v1/occurrences/[id]/attendees.get'
+import organizerGet from '../../../server/api/v1/me/organizer/index.get'
+import organizerActivate from '../../../server/api/v1/me/organizer/index.post'
+import organizerEventsGet from '../../../server/api/v1/me/organizer/events/index.get'
+import organizerEventsPost from '../../../server/api/v1/me/organizer/events/index.post'
+import organizerEventGet from '../../../server/api/v1/me/organizer/events/[id].get'
+import organizerEventPatch from '../../../server/api/v1/me/organizer/events/[id].patch'
+import organizerEventPublish from '../../../server/api/v1/me/organizer/events/[id]/publish.post'
+import organizerEventCancel from '../../../server/api/v1/me/organizer/events/[id]/cancel.post'
+import organizerOccurrencePost from '../../../server/api/v1/me/organizer/events/[id]/occurrences/index.post'
+import organizerOccurrencePatch from '../../../server/api/v1/me/organizer/events/[id]/occurrences/[occurrenceId].patch'
+import organizerOccurrenceCancel from '../../../server/api/v1/me/organizer/events/[id]/occurrences/[occurrenceId]/cancel.post'
+import organizerSeriesPut from '../../../server/api/v1/me/organizer/events/[id]/series.put'
+import myRegistrationsGet from '../../../server/api/v1/me/registrations/index.get'
+import myRegistrationDelete from '../../../server/api/v1/me/registrations/[id].delete'
+import notificationsGet from '../../../server/api/v1/notifications/index.get'
+import notificationsRead from '../../../server/api/v1/notifications/read.post'
+import organizerPageGet from '../../../server/api/v1/organizers/[slug].get'
+import adminReview from '../../../server/api/v1/admin/events/[id]/review.post'
 
 export interface HarnessOptions {
   databaseUrl: string
@@ -95,6 +119,34 @@ const ROUTES: [string, string, RouteModule][] = [
   ['POST', '/api/v1/me/account/verify', meAccountVerify as RouteModule],
   ['GET', '/api/v1/catalog', catalogGet as RouteModule],
   ['GET', '/api/v1/profiles/:id', profileGet as RouteModule],
+  ['GET', '/api/v1/events', eventsList as RouteModule],
+  ['GET', '/api/v1/events/:slug', eventDetail as RouteModule],
+  ['GET', '/api/v1/events/:slug/calendar.ics', eventIcs as RouteModule],
+  ['GET', '/api/v1/calendar', calendarGet as RouteModule],
+  ['POST', '/api/v1/occurrences/:id/registrations', registerOccurrence as RouteModule],
+  ['GET', '/api/v1/occurrences/:id/attendees', attendeesGet as RouteModule],
+  ['GET', '/api/v1/me/organizer', organizerGet as RouteModule],
+  ['POST', '/api/v1/me/organizer', organizerActivate as RouteModule],
+  ['GET', '/api/v1/me/organizer/events', organizerEventsGet as RouteModule],
+  ['POST', '/api/v1/me/organizer/events', organizerEventsPost as RouteModule],
+  ['GET', '/api/v1/me/organizer/events/:id', organizerEventGet as RouteModule],
+  ['PATCH', '/api/v1/me/organizer/events/:id', organizerEventPatch as RouteModule],
+  ['POST', '/api/v1/me/organizer/events/:id/publish', organizerEventPublish as RouteModule],
+  ['POST', '/api/v1/me/organizer/events/:id/cancel', organizerEventCancel as RouteModule],
+  ['POST', '/api/v1/me/organizer/events/:id/occurrences', organizerOccurrencePost as RouteModule],
+  ['PATCH', '/api/v1/me/organizer/events/:id/occurrences/:occurrenceId', organizerOccurrencePatch as RouteModule],
+  [
+    'POST',
+    '/api/v1/me/organizer/events/:id/occurrences/:occurrenceId/cancel',
+    organizerOccurrenceCancel as RouteModule,
+  ],
+  ['PUT', '/api/v1/me/organizer/events/:id/series', organizerSeriesPut as RouteModule],
+  ['GET', '/api/v1/me/registrations', myRegistrationsGet as RouteModule],
+  ['DELETE', '/api/v1/me/registrations/:id', myRegistrationDelete as RouteModule],
+  ['GET', '/api/v1/notifications', notificationsGet as RouteModule],
+  ['POST', '/api/v1/notifications/read', notificationsRead as RouteModule],
+  ['GET', '/api/v1/organizers/:slug', organizerPageGet as RouteModule],
+  ['POST', '/api/v1/admin/events/:id/review', adminReview as RouteModule],
   ['GET', '/api/dev/sms/last', devSmsLast as RouteModule],
 ]
 

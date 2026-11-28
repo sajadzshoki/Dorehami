@@ -1,20 +1,29 @@
 # Project Status — Dorehami
 
 ## Current status
-**Phase 3 (authentication, profiles and onboarding) — implemented and verified
-against a real PostgreSQL; see §0.1.** The repository now contains the identity
-slice of the product: phone OTP sign-in, optional password, server-side sessions
-with a session list, profile/interests/privacy/onboarding endpoints, public-profile
-views with visibility rules, and account deletion with re-authentication. The last
-phase delivered the Persian-first UI shell; the **interactive sign-in and onboarding
-screens are not built yet**, so AC-AUTH 5 is API-verified only (AC-P3 5). There are
-still no event, community, messaging, notification or admin features.
+**Phase 4 (event discovery, recurrence and registration) — implemented and
+verified against a real PostgreSQL; see §0.2.** The repository now has the event
+slice end to end: organizer activation, event CRUD with a publication state
+machine, recurring series with materialized occurrences, public discovery/search
+and calendar, transactional registration/cancellation, attendee privacy, ICS
+export, in-app notifications for the defined triggers, and API-driven Persian-first
+UI for homepage, discovery, calendar, event detail, organizer workspace and “my
+registrations”.
 
-Phase 1's foundation and exit gate remain as recorded in §6: 10 of 13 AC-P1
-criteria verified, and AC-P1 7/10/11 verified for the artifact but blocked for
-container execution (no Docker daemon, no registry, and a git token without
-`workflows` permission, so CI is still not committed). Those blockers are unchanged
-and are not claimed as resolved by Phase 3.
+Phase 3's identity slice remains in place (§0.1). Phase 1's foundation and exit
+gate remain as recorded in §6: 10 of 13 AC-P1 criteria verified, and AC-P1
+7/10/11 verified for the artifact but blocked for container execution (no Docker
+daemon, no registry, and a git token without `workflows` permission, so CI is still
+not committed). Those blockers are unchanged and are not claimed as resolved by
+Phase 4.
+
+Known Phase 4 limits (documented, not silent): no media-upload pipeline (curated
+local photography is used), no community↔event linking or `/communities` API
+(Phase 5), no admin review **queue UI**, no scheduled occurrence top-up job, and no
+calendar-app import test for ICS. The public `/communities`, `/communities/[id]`,
+`/about` and `/design` pages still use Phase 2 presentation content; the event
+pages and `/app` no longer do. `scripts/seed-dev.mjs` seeds review content into a
+**non-production** database only.
 
 ## 0. UI Redesign phase — Persian-first discovery interface (implemented)
 
@@ -267,3 +276,46 @@ pnpm tokens:check && pnpm ui:check           # 17 + 76 checks for the design sys
 
 ## Phase 0/0.1/0.2 acceptance checklist
 Phase 0 criteria (brand, scope, journeys, architecture, ERD, capacity, threat model, ADRs, API/i18n/SEO, testing, roadmap, provider behavior, no implementation, explicit open questions, consistent terminology, checked links/Mermaid) remain satisfied; Phase 0.1 adds: contradictions removed (§2), registry-evidenced versions, a founder-approved image strategy (Option C) with an evidence-gated alternative, migration failure behavior, a normative permission matrix, event-domain edge semantics, new acceptance criteria AC-AUDIT 25–33, and the classified decision register (§3). Phase 0.2 adds: founder decisions D-01 (Option C) and the Phase 0.1 audit approval recorded without resolving unrelated questions, the Phase 1 entry gate (G1–G7), explicit Phase 1 scope/exclusions, measurable AC-P1 criteria (none pre-claimed as passing), Phase 1 deliverables, an exit gate distinguishing Verified / Implemented-not-verified / Blocked-external / Deferred, and bounded experiments E-1…E-4. Validation results are reported with each phase's commit.
+
+## 0.2 Phase 4 — event discovery, recurrence and registration (implemented)
+
+Phase 4 adds the event domain on top of identity. It does not change the token
+system, locale routing, component contracts or the Phase 3 auth behaviour.
+
+**Data model.** Migration `db/migrations/0002_events.sql` adds five tables —
+`events`, `event_series`, `event_occurrences`, `event_categories`,
+`event_registrations` — with the constraints and partial unique indexes described
+in ERD §4. `events.organizer_id` references `organizer_profiles.user_id`; there is
+deliberately no `community_id` yet.
+
+**Backend.** `server/services/events/` holds timezone conversion, recurrence
+expansion, normalization/search, slugs, validation, read views, event CRUD,
+discovery/calendar queries, registration/cancellation and ICS generation. Every
+route listed in API-CONTRACTS §9.1 exists, including the organizer workspace and
+the single admin review action. Notifications use the Phase 3 table and cover
+`registration.confirmed`, `registration.new`, `registration.cancelled`,
+`registration.attendee_cancelled`, `event.material_change` and
+`occurrence.cancelled`.
+
+**Frontend.** Homepage, `/discover`, `/calendar`, `/events/[slug]`,
+`/organizer`, `/organizer/events/new`, `/organizer/events/[id]`,
+`/me/registrations` and `/app` now read the API during SSR. They render loading,
+empty and error states; dates use `Intl` in the event's IANA zone (Jalali for
+`fa`, Gregorian for `en`); Persian copy is authored, not mapped. `/app` is no
+longer a labelled shell preview.
+
+**Tests and verification.** See AC-P4 for the criterion-by-criterion evidence.
+Unit suites (100 tests) cover time/DST, recurrence bounds, search normalization,
+slugs and ICS. Integration suites (62 tests across identity, migrations and
+events) boot the real H3 pipeline against a throwaway PostgreSQL:
+discovery/filter/search, organizer review, per-occurrence concurrency, capacity,
+cancellation, privacy, notifications, series regeneration, ICS and the public
+organizer page.
+
+**Decision register.** D-10's recommended policy is now the implemented policy (join link only to confirmed registrants, registration closes at start, attendee cancellation until start). A-1 (free events) is reflected by having no price column and a policy label only. A-4 (event↔community link) remains **open and deferred to Phase 5**; no `community_id` column exists yet.
+
+**Deliberate divergences recorded in docs.** Additive `timezone` in event
+payloads; ICS is a public non-JSON endpoint; discovery/calendar cache headers are
+public only for anonymous reads; the series regeneration pin rule is stricter
+than ADR-0007's sketch; and the materialization horizon has no background refill.
+`/fa` remains the default and `fa` UI is RTL.

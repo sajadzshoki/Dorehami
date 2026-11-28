@@ -1,14 +1,15 @@
 <script setup lang="ts">
-// Month calendar — a real planning surface, not an empty grid.
+// Month calendar over the real API.
 //
 // * The grid is computed in the page's own calendar (Jalali in fa, Gregorian in
 //   en), starting on that locale's week day (Saturday in fa, Sunday in en).
-// * Each day carries a count and up to three category dots in the category's own
-//   colour, so a month reads at a glance. A dot is never the only signal: the day
-//   carries an accessible count, and the panel underneath lists the events.
-// * Selecting a day is real state; the list below the grid updates and is announced.
+// * The month window is sent to the API as Gregorian dates and interpreted in the
+//   product timezone (Asia/Tehran), so a late-evening event lands on the day it
+//   happens locally rather than on the server's UTC day.
+// * Counts and dots come from real occurrences; selecting a day is real state.
 import {
   currentMonth,
+  displayToDate,
   formatDate,
   formatEventDate,
   formatMonth,
@@ -20,13 +21,16 @@ import {
   type CalendarDate,
   type LocaleCode,
 } from '~/utils/datetime'
-import { demoEvents, type DemoEvent } from '~/data/events'
+import type { ApiCalendar } from '~/types/calendar'
+import { toEventCard } from '~/utils/event-view'
+import type { DemoEvent } from '~/data/events'
 import { categories } from '~/config/categories'
 
 const { t, locale } = useI18n()
 const { categoryMeta } = useCategory()
 const localePath = useLocalePath()
 const { isRtl } = useDirection()
+const requestFetch = useRequestFetch()
 const activeLocale = computed<LocaleCode>(() => (locale.value === 'fa' ? 'fa' : 'en'))
 const ja = computed(() => activeLocale.value === 'fa')
 
@@ -40,7 +44,6 @@ const local = (text: { fa: string; en: string }) => (ja.value ? text.fa : text.e
 // ------------------------------------------------------------- month state --
 const viewMonth = ref<CalendarDate>(currentMonth(activeLocale.value))
 
-// A locale switch changes the calendar system, so re-anchor on today.
 watch(activeLocale, (value) => {
   viewMonth.value = currentMonth(value)
 })
@@ -49,54 +52,61 @@ const cells = computed(() => monthGrid(viewMonth.value, activeLocale.value))
 const weekdays = computed(() => weekdayLabels(activeLocale.value))
 const monthLabel = computed(() => formatMonth(viewMonth.value, activeLocale.value))
 
-// -------------------------------------------------------------- event map ---
-/** `YYYY-MM-DD` of an event start, in the event timezone (displays only). */
-const dayKeyOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: EVENT_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso))
+const isoOf = (date: Date) => date.toISOString().slice(0, 10)
+const range = computed(() => {
+  const first = displayToDate({ ...viewMonth.value, day: 1 }, activeLocale.value)
+  const nextMonth = shiftMonth(viewMonth.value, 1, activeLocale.value)
+  const last = new Date(displayToDate({ ...nextMonth, day: 1 }, activeLocale.value).getTime() - 86_400_000)
+  return { from: isoOf(first), to: isoOf(last) }
+})
 
+const { data } = await useAsyncData(
+  'calendar-month',
+  () =>
+    requestFetch<ApiCalendar>('/api/v1/calendar', {
+      query: { from: range.value.from, to: range.value.to, timezone: EVENT_TIME_ZONE },
+    }),
+  { watch: [range] },
+)
+
+// -------------------------------------------------------------- event map ---
 const eventsByDay = computed(() => {
   const map = new Map<string, DemoEvent[]>()
-  for (const event of demoEvents) {
-    const key = dayKeyOf(event.startsAt)
-    const list = map.get(key) ?? []
-    list.push(event)
-    map.set(
-      key,
-      [...list].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-    )
+  for (const day of data.value?.data.days ?? []) {
+    for (const item of day.items) {
+      const card = toEventCard(item.event, item.occurrence)
+      if (!card) continue
+      const list = map.get(day.date) ?? []
+      list.push(card)
+      map.set(
+        day.date,
+        [...list].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+      )
+    }
   }
   return map
 })
 
 const eventsForCell = (iso: string) => eventsByDay.value.get(iso) ?? []
 
-/** The demo set is anchored around a fixed month; show it by default. */
-const demoMonthCells = computed(() => cells.value.filter((cell) => cell.inMonth && eventsForCell(cell.iso).length > 0))
 const selectedIso = ref<string | null>(null)
-
 const selectedCell = computed(() => cells.value.find((cell) => cell.iso === selectedIso.value) ?? null)
 const selectedEvents = computed(() => (selectedIso.value ? eventsForCell(selectedIso.value) : []))
-const monthEvents = computed(() => demoMonthCells.value.flatMap((cell) => eventsForCell(cell.iso)))
+const monthEvents = computed(() => [...eventsByDay.value.values()].flat())
 
 function select(iso: string) {
   selectedIso.value = selectedIso.value === iso ? null : iso
 }
 
-const timeOf = (event: DemoEvent) => formatEventDate(event.startsAt, activeLocale.value).time
+const timeOf = (event: DemoEvent) => formatEventDate(event.startsAt, activeLocale.value, event.timeZone).time
 
 const isToday = (date: Date) => {
-  const now = new Date()
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: EVENT_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now)
+  }).format(new Date())
   return (
     new Intl.DateTimeFormat('en-CA', {
       timeZone: EVENT_TIME_ZONE,

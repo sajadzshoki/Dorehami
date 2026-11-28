@@ -4,12 +4,12 @@
 
 Dorehami is a bilingual (Persian/English) event-discovery and community platform. It combines two equal pillars: **event discovery & participation** and **community discovery & engagement**. It is not merely an event-listing website.
 
-> **Current phase: Phase 1 — technical foundation.** The repository contains a Nuxt 4 scaffold, a validated environment boundary, PostgreSQL 18 + Drizzle with a drill-tested migration path, health/readiness endpoints, a non-root Dockerfile and Compose infrastructure definitions — and **no product features** (auth, events, communities, messaging are later phases). Image build and deployment execution are pending a Docker-capable host; see [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) §6.
+> **Current phase: Phase 4 — events, discovery and registration.** The repository contains the technical foundation, phone-OTP identity, and the event slice: organizer activation, event/series/occurrence CRUD, public discovery and calendar, transactional registration and cancellation, attendee privacy, ICS export and API-driven Persian-first UI. Communities, messaging, media uploads and push are later phases. Image build and deployment execution are still pending a Docker-capable host; see [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
 
 ```bash
 corepack enable && pnpm install --frozen-lockfile
 cp .env.example .env
-pnpm db:migrate && pnpm dev   # needs PostgreSQL; see docs/operations/SETUP.md
+pnpm db:migrate && pnpm seed:dev && pnpm dev   # needs PostgreSQL; seed is local-only
 ```
 
 ## Documentation map

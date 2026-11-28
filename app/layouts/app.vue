@@ -1,14 +1,12 @@
 <script setup lang="ts">
-// Authenticated application shell.
-//
-// IMPORTANT: this is a *shell preview* for Phase 2 — there is no authentication in
-// this build (that is Phase 3). The page states this in visible copy, and no data
-// is fetched or stored. The layout exists so the authenticated chrome (sidebar,
-// top bar, mobile tabs) is designed, built, and reviewed before auth lands.
+// Authenticated application shell: sidebar, top bar and mobile tabs around the
+// personal pages. Authentication is enforced by those pages (they ask the session
+// endpoint and show a sign-in state), while the chrome stays usable either way.
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { name } = useBrand()
+const { user } = useSession()
 
 const sections = computed(() => [
   { id: 'overview', label: t('app.overview'), to: localePath('/app'), icon: 'discover' as const },
@@ -30,12 +28,6 @@ const isActive = (to: string) => route.path === to
     <header class="border-b border-subtle-line bg-raised">
       <div class="page-container flex h-[var(--layout-header)] items-center gap-3">
         <LayoutAppLogo size="sm" />
-        <span
-          class="flex items-center gap-1.5 rounded-pill bg-brand-soft px-2.5 py-1 text-2xs font-bold text-brand-strong"
-        >
-          <span class="size-1.5 rounded-pill bg-brand" aria-hidden="true" />
-          {{ t('app.preview') }}
-        </span>
         <div class="ms-auto flex items-center gap-1.5">
           <UiAppLocaleSwitcher class="hidden sm:flex" />
           <UiAppThemeToggle />
@@ -46,7 +38,7 @@ const isActive = (to: string) => route.path === to
             <UiAppIcon :name="$i18n.locale === 'fa' ? 'arrow-right' : 'arrow-left'" :size="16" />
             {{ t('app.backToSite') }}
           </NuxtLink>
-          <UiAppAvatar name="سارا احمدی" size="sm" class="ms-1" />
+          <UiAppAvatar :name="user?.displayName || name" size="sm" class="ms-1" />
         </div>
       </div>
     </header>
@@ -56,7 +48,7 @@ const isActive = (to: string) => route.path === to
         <!-- Desktop navigation. Hidden below lg, where the bottom tabs take over. -->
         <nav :aria-label="t('app.shellLabel')" class="hidden lg:block">
           <p class="px-3 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
-            {{ name }} · {{ t('app.preview') }}
+            {{ name }} · {{ t('app.shellLabel') }}
           </p>
           <ul class="mt-3 flex flex-col gap-1">
             <li v-for="section in sections" :key="section.id">
@@ -76,7 +68,6 @@ const isActive = (to: string) => route.path === to
         </nav>
 
         <main id="app-content" tabindex="-1">
-          <UiAppAlert tone="info" :title="t('app.preview')" class="mb-5">{{ t('app.previewNote') }}</UiAppAlert>
           <slot />
         </main>
       </div>

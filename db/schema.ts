@@ -1,5 +1,5 @@
 /**
- * Database schema — Phase 3: identity, sessions, profiles, onboarding.
+ * Database schema — Phase 3 identity + Phase 4 events.
  *
  * Conventions (ERD.md §2, ADR-0003/0004):
  *  - UUID primary keys, `timestamptz` in UTC, `snake_case` columns.
@@ -11,8 +11,9 @@
  *  - `audit_logs` is append-only: a trigger in migration 0001 rejects UPDATE and
  *    DELETE, so the guarantee does not depend on application discipline.
  *
- * Phase 3 deliberately adds only the identity slice. Events, registrations,
- * communities, posts and messages are Phase 4+ and are not declared here.
+ * Phase 4 adds the event slice: organizer profiles, events, series,
+ * materialized occurrences, category tags, registrations and notifications.
+ * Communities, posts, messages and media assets stay out until Phase 5.
  */
 import { sql } from 'drizzle-orm'
 import {
@@ -245,6 +246,226 @@ export const auditLogs = pgTable(
   ],
 )
 
+/* ---------------------------------------------------------------- events --- */
+
+/** Capability trust level; gates whether an event publishes directly or is reviewed. */
+export const ORGANIZER_TRUST_LEVELS = ['new', 'established'] as const
+export type OrganizerTrust = (typeof ORGANIZER_TRUST_LEVELS)[number]
+
+export const ORGANIZER_VERIFICATION = ['unverified', 'pending', 'verified', 'rejected'] as const
+export type OrganizerVerification = (typeof ORGANIZER_VERIFICATION)[number]
+
+export const EVENT_FORMATS = ['in_person', 'online', 'hybrid'] as const
+export type EventFormat = (typeof EVENT_FORMATS)[number]
+
+export const EVENT_STATUSES = ['draft', 'pending_review', 'published', 'rejected', 'unpublished', 'cancelled'] as const
+export type EventStatus = (typeof EVENT_STATUSES)[number]
+
+export const OCCURRENCE_STATUSES = ['scheduled', 'cancelled'] as const
+export type OccurrenceStatus = (typeof OCCURRENCE_STATUSES)[number]
+
+export const REGISTRATION_STATUSES = ['confirmed', 'cancelled_by_user', 'cancelled_by_event'] as const
+export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number]
+
+/**
+ * Recurrence subset (ADR-0007): RFC-5545-inspired, anchored to the event
+ * timezone. `weekdays` uses 0 = Sunday … 6 = Saturday (the same numbering as
+ * `Date#getUTCDay` and `Intl`), independent of the display calendar.
+ */
+export interface RecurrenceRule {
+  frequency: 'daily' | 'weekly' | 'monthly'
+  interval: number
+  weekdays?: number[] | undefined
+  count?: number | undefined
+  /** Inclusive local end date (`YYYY-MM-DD`) in the event timezone. */
+  until?: string | undefined
+}
+
+export const organizerProfiles = pgTable(
+  'organizer_profiles',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Stable public identifier for the organizer page. */
+    pageSlug: text('page_slug').notNull().unique(),
+    displayName: text('display_name').notNull(),
+    bio: text('bio'),
+    trustLevel: text('trust_level').$type<OrganizerTrust>().notNull().default('established'),
+    verificationStatus: text('verification_status').$type<OrganizerVerification>().notNull().default('verified'),
+    suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('organizer_trust_check', inList('trust_level', ORGANIZER_TRUST_LEVELS)),
+    check('organizer_verification_check', inList('verification_status', ORGANIZER_VERIFICATION)),
+    index('organizer_profiles_suspended_idx').on(table.suspendedAt),
+  ],
+)
+
+export const events = pgTable(
+  'events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizerId: uuid('organizer_id')
+      .notNull()
+      .references(() => organizerProfiles.userId, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    format: text('format').$type<EventFormat>().notNull().default('in_person'),
+    cityId: uuid('city_id').references(() => cities.id, { onDelete: 'set null' }),
+    venueText: text('venue_text'),
+    /** Protected: revealed only to the organizer and confirmed registrants. */
+    onlineUrl: text('online_url'),
+    capacityDefault: integer('capacity_default').notNull(),
+    publicationStatus: text('publication_status').$type<EventStatus>().notNull().default('draft'),
+    contentLocale: text('content_locale').notNull().default('fa'),
+    /** Stable ASCII slug (D-08); never changed by a title edit. */
+    slug: text('slug').notNull().unique(),
+    /** IANA name; recurrence and date filters are interpreted in this zone. */
+    timezone: text('timezone').notNull().default('Asia/Tehran'),
+    /** Normalized title + description, maintained by the service (ADR-0010). */
+    searchText: text('search_text').notNull().default(''),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('events_format_check', inList('format', EVENT_FORMATS)),
+    check('events_status_check', inList('publication_status', EVENT_STATUSES)),
+    check('events_locale_check', sql`${table.contentLocale} in ('fa', 'en')`),
+    check('events_capacity_check', sql`${table.capacityDefault} >= 1`),
+    index('events_organizer_idx').on(table.organizerId),
+    index('events_status_idx').on(table.publicationStatus, table.publishedAt),
+    index('events_city_idx').on(table.cityId),
+  ],
+)
+
+export const eventSeries = pgTable(
+  'event_series',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id')
+      .notNull()
+      .unique()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    rule: jsonb('rule').$type<RecurrenceRule>().notNull(),
+    /** First occurrence, stored as the instant the rule anchors to. */
+    anchorAt: timestamp('anchor_at', { withTimezone: true }).notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    timezone: text('timezone').notNull(),
+    /** Rolling materialization horizon (ADR-0007). */
+    materializedUntil: timestamp('materialized_until', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check('event_series_duration_check', sql`${table.durationMinutes} > 0`)],
+)
+
+export const eventOccurrences = pgTable(
+  'event_occurrences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    seriesId: uuid('series_id').references(() => eventSeries.id, { onDelete: 'set null' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    capacity: integer('capacity').notNull(),
+    /** Maintained inside the registration transaction; never a derived guess. */
+    registeredCount: integer('registered_count').notNull().default(0),
+    status: text('status').$type<OccurrenceStatus>().notNull().default('scheduled'),
+    /** Optimistic concurrency for organizer edits (REVISION_CONFLICT). */
+    revision: integer('revision').notNull().default(1),
+    /** True once the organizer edited this occurrence directly (ADR-0007). */
+    individuallyEdited: boolean('individually_edited').notNull().default(false),
+    cancellationReason: text('cancellation_reason'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('event_occurrences_status_check', inList('status', OCCURRENCE_STATUSES)),
+    check('event_occurrences_window_check', sql`${table.startsAt} < ${table.endsAt}`),
+    check('event_occurrences_capacity_check', sql`${table.capacity} >= 1`),
+    check(
+      'event_occurrences_count_check',
+      sql`${table.registeredCount} >= 0 and ${table.registeredCount} <= ${table.capacity}`,
+    ),
+    uniqueIndex('event_occurrences_event_start_unique').on(table.eventId, table.startsAt),
+    index('event_occurrences_start_idx')
+      .on(table.startsAt)
+      .where(sql`${table.status} = 'scheduled'`),
+    index('event_occurrences_event_idx').on(table.eventId),
+  ],
+)
+
+export const eventCategories = pgTable(
+  'event_categories',
+  {
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.categoryId] }),
+    index('event_categories_category_idx').on(table.categoryId),
+  ],
+)
+
+export const eventRegistrations = pgTable(
+  'event_registrations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    occurrenceId: uuid('occurrence_id')
+      .notNull()
+      .references(() => eventOccurrences.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<RegistrationStatus>().notNull().default('confirmed'),
+    registeredAt: timestamp('registered_at', { withTimezone: true }).notNull().defaultNow(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('event_registrations_status_check', inList('status', REGISTRATION_STATUSES)),
+    // One *active* registration per user and occurrence; a cancelled row does
+    // not block registering again (DOMAIN-MODEL §4).
+    uniqueIndex('event_registrations_active_unique')
+      .on(table.occurrenceId, table.userId)
+      .where(sql`${table.status} = 'confirmed'`),
+    index('event_registrations_user_idx').on(table.userId, table.status),
+    index('event_registrations_occurrence_idx').on(table.occurrenceId),
+  ],
+)
+
+/** In-app notifications; Phase 4 writes them, Phase 6 adds read/push UX. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    /** Minimal, non-sensitive payload: ids, enums, timestamps and changed fields. */
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    /** Internal, validated path (THREAT-MODEL T-21). */
+    linkPath: text('link_path'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('notifications_user_idx').on(table.userId, table.readAt, table.createdAt)],
+)
+
 export const schema = {
   users,
   cities,
@@ -255,4 +476,11 @@ export const schema = {
   sessions,
   rateLimits,
   auditLogs,
+  organizerProfiles,
+  events,
+  eventSeries,
+  eventOccurrences,
+  eventCategories,
+  eventRegistrations,
+  notifications,
 } as const

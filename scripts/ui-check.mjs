@@ -46,6 +46,9 @@ const ROUTES = [
   '/design',
   '/app',
   '/app/preferences',
+  '/login',
+  '/organizer',
+  '/me/registrations',
 ]
 const LOCALES = [
   { code: 'fa', dir: 'rtl' },
@@ -217,7 +220,6 @@ const IMAGE_PAGES = [
   '/communities/rooftop-sundays',
   '/events/rooftop-tea',
   '/about',
-  '/app',
 ]
 for (const route of IMAGE_PAGES) {
   const html = (await get(`/fa${route === '/' ? '' : route}`)).html

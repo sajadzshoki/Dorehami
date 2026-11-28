@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// The signed-in overview (shell preview — no auth in this build, stated in the
-// layout and repeated in the page copy). It shows the *shape* of a personal
-// agenda: the next event large, the rest as rows, saved items as a rail.
-import { demoEvents } from '~/data/events'
+// The signed-in overview: the next confirmed gathering, the rest of the agenda,
+// and the organizer shortcut. Everything comes from the real registrations API;
+// there is no curated stand-in list.
+import type { RegistrationView } from '~/types/events'
+import { toEventCard } from '~/utils/event-view'
+import { formatEventDate } from '~/utils/datetime'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { isRtl } = useDirection()
-const ja = computed(() => locale.value === 'fa')
+const requestFetch = useRequestFetch()
+const { authenticated, user, pending: sessionPending } = useSession()
 
 definePageMeta({ layout: 'app' })
 
@@ -17,17 +20,33 @@ useSeoMeta({
   robots: 'noindex',
 })
 
-const local = (text: { fa: string; en: string }) => (ja.value ? text.fa : text.en)
+const { data } = await useAsyncData(
+  'app-overview',
+  async () => {
+    if (!authenticated.value) return { items: [] as RegistrationView[] }
+    const response = await requestFetch<{ data: { items: RegistrationView[] } }>('/api/v1/me/registrations')
+    return response.data
+  },
+  { watch: [authenticated] },
+)
 
-// A stable, curated set stands in for "my registrations" until accounts exist.
-const agenda = computed(() =>
-  demoEvents.filter((event) => ['rooftop-tea', 'tiny-concert', 'alborz-hike'].includes(event.id)),
+const now = Date.now()
+const upcoming = computed(() =>
+  (data.value?.items ?? [])
+    .filter((item) => item.status === 'confirmed' && new Date(item.occurrence.startsAt).getTime() > now)
+    .sort((a, b) => new Date(a.occurrence.startsAt).getTime() - new Date(b.occurrence.startsAt).getTime()),
 )
-const next = computed(() => agenda.value[0]!)
-const rest = computed(() => agenda.value.slice(1))
-const saved = computed(() =>
-  demoEvents.filter((event) => ['book-club', 'pottery-workshop', 'photo-walk'].includes(event.id)),
+const cards = computed(() =>
+  upcoming.value
+    .map((item) => toEventCard(item.event, item.occurrence))
+    .filter((card): card is NonNullable<typeof card> => Boolean(card)),
 )
+const nextCard = computed(() => cards.value[0])
+
+function when(item: RegistrationView): string {
+  const parts = formatEventDate(item.occurrence.startsAt, locale.value as 'fa' | 'en', item.event.timezone)
+  return `${parts.weekday} ${parts.day} ${parts.month} · ${parts.time}`
+}
 </script>
 
 <template>
@@ -35,7 +54,9 @@ const saved = computed(() =>
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <p class="text-sm font-semibold text-brand-strong">{{ t('app.greeting') }}</p>
-        <h1 class="mt-0.5 text-3xl font-black leading-tight tracking-tight text-ink">{{ t('app.overviewTitle') }}</h1>
+        <h1 class="mt-0.5 text-3xl font-black leading-tight tracking-tight text-ink">
+          {{ t('app.overviewTitle') }}
+        </h1>
         <p class="mt-1.5 text-sm text-muted">{{ t('app.overviewLead') }}</p>
       </div>
       <UiAppButton
@@ -48,77 +69,119 @@ const saved = computed(() =>
       </UiAppButton>
     </header>
 
-    <!-- Next up: one wide, warm card. -->
-    <section v-if="next" class="mt-6" aria-labelledby="next-heading">
-      <h2 id="next-heading" class="mb-2 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
-        {{ t('app.nextUp') }}
-      </h2>
-      <NuxtLink
-        :to="localePath(`/events/${next.id}`)"
-        class="group grid overflow-hidden rounded-2xl bg-raised ring-1 ring-subtle-line/70 transition-shadow hover:shadow-2 sm:grid-cols-[1.1fr_1fr]"
-      >
-        <UiAppImage
-          :name="next.image.name"
-          crop="wide"
-          :alt="local(next.image.alt)"
-          rounded="none"
-          zoom
-          sizes="(max-width: 640px) 100vw, 480px"
-          class="min-h-[13rem]"
-        />
-        <div class="flex flex-col gap-2.5 p-5">
-          <div class="flex items-center gap-2">
-            <UiAppCategoryChip :category="next.category" />
-            <span class="rounded-pill bg-success-soft px-2.5 py-1 text-2xs font-bold text-success">
-              {{ t('event.joinedCta') }}
+    <UiAppEmptyState
+      v-if="!sessionPending && !authenticated"
+      class="mt-8"
+      icon="user"
+      :title="t('app.signInTitle')"
+      :body="t('app.signInBody')"
+    >
+      <UiAppButton :to="localePath('/login?redirect=/app')">{{ t('auth.verify') }}</UiAppButton>
+    </UiAppEmptyState>
+
+    <template v-else-if="authenticated">
+      <UiAppEmptyState v-if="upcoming.length === 0" class="mt-8" icon="ticket" :title="t('app.noUpcoming')">
+        <UiAppButton :to="localePath('/discover')">{{ t('app.exploreCta') }}</UiAppButton>
+      </UiAppEmptyState>
+
+      <template v-else>
+        <section v-if="nextCard" class="mt-6" aria-labelledby="next-heading">
+          <h2 id="next-heading" class="mb-2 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
+            {{ t('app.nextUp') }}
+          </h2>
+          <NuxtLink
+            :to="localePath(`/events/${nextCard.id}`)"
+            class="group grid overflow-hidden rounded-2xl bg-raised ring-1 ring-subtle-line/70 transition-shadow hover:shadow-2 sm:grid-cols-[1.1fr_1fr]"
+          >
+            <UiAppImage
+              :name="nextCard.image.name"
+              crop="wide"
+              :alt="nextCard.title[locale as 'fa' | 'en']"
+              rounded="none"
+              zoom
+              sizes="(max-width: 640px) 100vw, 480px"
+              class="min-h-[13rem]"
+            />
+            <div class="flex flex-col gap-2.5 p-5">
+              <div class="flex items-center gap-2">
+                <UiAppCategoryChip :category="nextCard.category" />
+                <span class="rounded-pill bg-success-soft px-2.5 py-1 text-2xs font-bold text-success">
+                  {{ t('event.joinedCta') }}
+                </span>
+              </div>
+              <h3 class="text-xl font-extrabold leading-snug text-ink">
+                {{ nextCard.title[locale as 'fa' | 'en'] }}
+              </h3>
+              <p class="line-clamp-2 text-sm text-muted">{{ nextCard.summary[locale as 'fa' | 'en'] }}</p>
+              <div class="mt-auto flex items-center gap-3 pt-2">
+                <UiAppDateBadge :date="nextCard.startsAt" :time-zone="nextCard.timeZone" />
+                <div class="text-xs text-muted">
+                  <p class="flex items-center gap-1.5">
+                    <UiAppIcon name="clock" :size="14" />
+                    {{ formatEventDate(nextCard.startsAt, locale as 'fa' | 'en', nextCard.timeZone).time }}
+                  </p>
+                  <p class="mt-0.5 flex items-center gap-1.5">
+                    <UiAppIcon name="pin" :size="14" />
+                    {{ nextCard.city[locale as 'fa' | 'en'] }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </NuxtLink>
+        </section>
+
+        <section class="mt-8" aria-labelledby="upcoming-heading">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 id="upcoming-heading" class="text-lg font-extrabold text-ink">{{ t('app.upcomingTitle') }}</h2>
+            <span class="rounded-pill bg-sunken px-2.5 py-1 text-2xs font-bold text-muted">
+              {{
+                t('app.upcomingCount', {
+                  count: formatNumber(upcoming.length, locale as 'fa' | 'en'),
+                })
+              }}
             </span>
           </div>
-          <h3 class="text-xl font-extrabold leading-snug text-ink">{{ local(next.title) }}</h3>
-          <p class="line-clamp-2 text-sm text-muted">{{ local(next.summary) }}</p>
-          <div class="mt-auto flex items-center gap-3 pt-2">
-            <UiAppDateBadge :date="next.startsAt" />
-            <div class="text-xs text-muted">
-              <p class="flex items-center gap-1.5">
-                <UiAppIcon name="clock" :size="14" />
-                {{ formatEventDate(next.startsAt, locale as 'fa' | 'en').time }}
-              </p>
-              <p class="mt-0.5 flex items-center gap-1.5">
-                <UiAppIcon name="pin" :size="14" />
-                {{ local(next.city) }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </NuxtLink>
-    </section>
+          <ul class="flex flex-col gap-2">
+            <li
+              v-for="item in upcoming"
+              :key="item.id"
+              class="flex flex-wrap items-center gap-3 rounded-lg bg-raised p-4 ring-1 ring-subtle-line/70"
+            >
+              <UiAppDateBadge :date="item.occurrence.startsAt" :time-zone="item.event.timezone" size="sm" />
+              <div class="min-w-0 flex-1">
+                <NuxtLink
+                  :to="localePath(`/events/${item.event.slug}`)"
+                  class="block truncate text-base font-bold text-ink hover:text-brand-strong"
+                >
+                  {{ item.event.title }}
+                </NuxtLink>
+                <p class="text-xs text-muted">{{ when(item) }} · {{ item.event.organizer.displayName }}</p>
+              </div>
+              <UiAppButton
+                v-if="item.event.nextOccurrence?.joinUrl"
+                variant="secondary"
+                size="sm"
+                icon="link"
+                :to="item.event.nextOccurrence.joinUrl"
+              >
+                {{ t('event.joinLink') }}
+              </UiAppButton>
+            </li>
+          </ul>
+        </section>
 
-    <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_19rem] lg:items-start">
-      <!-- Upcoming rows -->
-      <section aria-labelledby="upcoming-heading">
-        <div class="mb-3 flex items-center justify-between gap-2">
-          <h2 id="upcoming-heading" class="text-lg font-extrabold text-ink">{{ t('app.upcomingTitle') }}</h2>
-          <span class="rounded-pill bg-sunken px-2.5 py-1 text-2xs font-bold text-muted">
-            {{ t('app.upcomingCount', { count: formatNumber(agenda.length, locale as 'fa' | 'en') }) }}
-          </span>
-        </div>
-        <div class="flex flex-col gap-2">
-          <UiAppEventCard v-for="event in rest" :key="event.id" :event="event" variant="compact" />
-        </div>
-      </section>
+        <section class="mt-8 rounded-xl bg-soft-brand p-5 ring-1 ring-brand/15">
+          <h2 class="text-lg font-extrabold text-ink">{{ t('app.hostTitle') }}</h2>
+          <p class="mt-1 max-w-[52ch] text-sm text-muted">{{ t('app.hostBody') }}</p>
+          <UiAppButton class="mt-3" :to="localePath('/organizer')" icon="plus">
+            {{ t('organizer.title') }}
+          </UiAppButton>
+        </section>
+      </template>
+    </template>
 
-      <!-- Saved rail -->
-      <section aria-labelledby="saved-heading">
-        <h2 id="saved-heading" class="mb-3 flex items-center gap-1.5 text-lg font-extrabold text-ink">
-          <UiAppIcon name="bookmark" :size="18" class="text-subtle" />
-          {{ t('app.savedTitle') }}
-        </h2>
-        <div v-if="saved.length" class="flex flex-col gap-2">
-          <UiAppEventCard v-for="event in saved" :key="event.id" :event="event" variant="compact" />
-        </div>
-        <UiAppEmptyState v-else :title="t('app.savedEmpty')" :body="t('app.savedEmptyBody')" icon="bookmark">
-          <UiAppButton :to="localePath('/discover')">{{ t('app.exploreCta') }}</UiAppButton>
-        </UiAppEmptyState>
-      </section>
-    </div>
+    <p v-if="user" class="mt-6 text-2xs text-subtle">
+      {{ user.displayName }}
+    </p>
   </div>
 </template>

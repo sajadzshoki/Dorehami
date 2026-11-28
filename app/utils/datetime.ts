@@ -197,30 +197,45 @@ export interface EventDateParts {
   dayKey: string
 }
 
-const partsOf = (date: Date, locale: LocaleCode, options: Intl.DateTimeFormatOptions) =>
+const partsOf = (
+  date: Date,
+  locale: LocaleCode,
+  options: Intl.DateTimeFormatOptions,
+  timeZone: string = EVENT_TIME_ZONE,
+) =>
   new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     calendar: CALENDAR[locale],
-    timeZone: EVENT_TIME_ZONE,
+    timeZone,
     ...options,
   }).format(date)
 
-export function formatEventDate(value: string | Date, locale: LocaleCode): EventDateParts {
+/**
+ * Event date parts in the event's **own** zone (ADR-0009). The default is the
+ * product timezone for legacy call sites, but every Phase 4 surface passes the
+ * event's `timezone` so a 10:00 session in another zone is never shown as 10:00
+ * Tehran time.
+ */
+export function formatEventDate(
+  value: string | Date,
+  locale: LocaleCode,
+  timeZone: string = EVENT_TIME_ZONE,
+): EventDateParts {
   const date = new Date(value)
-  // `en-CA` produces YYYY-MM-DD; `sv-SE` would too, but the formatting timezone
-  // must match the display timezone, so the key is derived from the same zone.
+  const zone = timeZone || EVENT_TIME_ZONE
+  // `en-CA` produces YYYY-MM-DD; the key must use the same zone as the display.
   const dayKey = new Intl.DateTimeFormat('en-CA', {
-    timeZone: EVENT_TIME_ZONE,
+    timeZone: zone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(date)
 
   return {
-    weekday: partsOf(date, locale, { weekday: 'long' }),
-    day: partsOf(date, locale, { day: 'numeric' }),
-    month: partsOf(date, locale, { month: 'long' }),
-    year: partsOf(date, locale, { year: 'numeric' }),
-    time: partsOf(date, locale, { hour: 'numeric', minute: '2-digit' }),
+    weekday: partsOf(date, locale, { weekday: 'long' }, zone),
+    day: partsOf(date, locale, { day: 'numeric' }, zone),
+    month: partsOf(date, locale, { month: 'long' }, zone),
+    year: partsOf(date, locale, { year: 'numeric' }, zone),
+    time: partsOf(date, locale, { hour: 'numeric', minute: '2-digit' }, zone),
     dayKey,
   }
 }
@@ -231,10 +246,11 @@ export function relativeDayLabel(
   locale: LocaleCode,
   t: (key: string, named?: Record<string, unknown>) => string,
   now: Date = new Date(),
+  timeZone: string = EVENT_TIME_ZONE,
 ): string {
   const dayKey = (date: Date) =>
     new Intl.DateTimeFormat('en-CA', {
-      timeZone: EVENT_TIME_ZONE,
+      timeZone: timeZone || EVENT_TIME_ZONE,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -277,4 +293,17 @@ export function capacityLabel(
     registered: formatNumber(registered, locale),
     capacity: formatNumber(capacity, locale),
   })
+}
+
+/** Localized human name for an IANA zone (`Asia/Tehran` → «وقت تهران»). */
+export function timeZoneLabel(timeZone: string, locale: LocaleCode): string {
+  try {
+    const parts = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', {
+      timeZone,
+      timeZoneName: 'long',
+    }).formatToParts(new Date())
+    return parts.find((part) => part.type === 'timeZoneName')?.value ?? timeZone
+  } catch {
+    return timeZone
+  }
 }

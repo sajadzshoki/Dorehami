@@ -108,3 +108,61 @@ stateDiagram-v2
 ```
 
 Every transition is validated server-side; invalid transitions return `409` with a stable error code (API-CONTRACTS §4).
+
+## 13. Phase 4 as-built — event slice
+
+This section records the decisions the code actually makes where §2–§5 left a
+Provisional choice. It is normative for the shipped slice.
+
+- **Organizer activation (D-04, provisional policy).** Any active account with a
+  verified phone may activate the capability; activation is idempotent, creates a
+  unique ASCII page slug, and grants `established`/`verified` immediately. The
+  `new` trust level still exists and is honoured: a `new` organizer's event is
+  published into `pending_review` and is not publicly visible until an admin
+  approves it; `established` publishes directly. Suspension hides the public
+  organizer page and makes organizer writes `403 ORGANIZER_SUSPENDED`.
+- **Publication machine.** `draft → published` for established organizers;
+  `draft → pending_review → published` for new ones; a rejection returns the event
+  to `draft` (with a reason, admin-only). Cancelling an event is a separate
+  `published → cancelled` action, never a delete. A draft or rejected event is a
+  public `404`.
+- **Recurrence (ADR-0007).** Supported rule: `frequency` daily/weekly/monthly,
+  `interval` 1–12, optional `weekdays` (weekly; at most 7, 0 = Sunday), a
+  `count` (≤366) or an `until` local date — not both. Expansion happens in the
+  event's wall clock and materializes **183 days** ahead at create/update time.
+  Weekly rules anchor to the series' own weekday, so "every 2 weeks on Sat+Sun"
+  anchored on Saturday includes the immediately following Sunday.
+- **Series edits.** A `PUT /series` replaces the rule and reconciles future
+  materialized occurrences: an occurrence is pinned (kept unchanged) when it is
+  `individually_edited`, has `registered_count > 0`, or has **any** registration
+  row (including cancelled). Unpinned future occurrences not present in the new
+  rule are deleted; unpinned ones whose end time changed are updated; new slots
+  are inserted. Past occurrences are never touched. This is narrower than
+  "unmaterialized/future-unmodified" in ADR-0007 and deliberately safer.
+- **No background top-up.** Occurrences are materialized only when the event or
+  series is created/updated. There is no scheduler in Phase 4, so a series older
+  than 183 days has no rows beyond that horizon until a future job lands. Recorded
+  as a Phase 6/7 follow-up, not silently implied.
+- **Registration (ADR-0008).** One transaction: `SELECT … FOR UPDATE` on the
+  occurrence, state/duplicate/capacity checks, insert, conditional counter
+  increment. Registration closes at `starts_at`; there is no organizer-settable
+  close time in Phase 4 (the D-10 "Provisional" half is not built). A cancelled
+  registration frees the seat immediately and the same user may re-register while
+  the session is still scheduled. Capacity may not drop below the confirmed count
+  (`CAPACITY_BELOW_REGISTRATIONS`), and per-occurrence capacity edits require the
+  revision token (`REVISION_CONFLICT`).
+- **Cancellation.** Attendee cancellation is self-service until start and is
+  idempotent for `cancelled_by_user`; `cancelled_by_event` cannot be cancelled by
+  the attendee. Organizer cancellation of one occurrence marks it `cancelled` and
+  flips confirmed registrations to `cancelled_by_event`; each affected registrant
+  is notified with the reason. Event-level cancellation does the same for every
+  future occurrence and leaves past ones intact.
+- **Join-link reveal (D-10).** `online_url` appears in an API payload only for the
+  organizer and for viewers holding a confirmed registration for that occurrence.
+  It is absent from the ICS export and from every anonymous/public payload.
+- **Attendee list (T-06).** Only the organizer can read it. Names are returned
+  only when the attendee's `attendee_list_visibility` permits it; phone numbers
+  are never selected. A count is always available; identities are not.
+- **Free events (A-1).** There is no price field. The UI labels events «رایگان» /
+  "Free" because MVP policy makes every event free; this is a policy label, not a
+  stored amount.

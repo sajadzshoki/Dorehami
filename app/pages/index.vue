@@ -12,13 +12,15 @@
 //   7. Closing: host-oriented editorial block on the warm surface
 //
 // No section repeats the previous one's layout, and no two events share a photo.
-import { demoCommunities, demoEvents } from '~/data/events'
+import type { EventSummary } from '~/types/events'
 import { categories } from '~/config/categories'
+import { toEventCard } from '~/utils/event-view'
 
 const { t, locale } = useI18n()
 const { categoryMeta } = useCategory()
 const localePath = useLocalePath()
 const { isRtl } = useDirection()
+const requestFetch = useRequestFetch()
 const ja = computed(() => locale.value === 'fa')
 
 useSeoMeta({
@@ -30,24 +32,37 @@ useSeoMeta({
 
 const local = (text: { fa: string; en: string }) => (ja.value ? text.fa : text.en)
 
-// Ordered by date, but the featured pair is chosen for variety of category rather
-// than by rank, so the top of the page does not read as one long red column.
-// The page is a running order, not four independent widgets: an event appears once
-// and then the next section continues from there. That is what keeps the page from
-// repeating itself — and a photo can never show up twice.
-const sorted = computed(() => [...demoEvents].sort((a, b) => a.startsAt.localeCompare(b.startsAt)))
-const featured = computed(() => sorted.value.filter((event) => event.featured))
-const lead = computed(() => featured.value[0] ?? sorted.value[0]!)
-const secondary = computed(() => featured.value[1] ?? sorted.value.find((event) => event.id !== lead.value.id)!)
-const runnersUp = computed(() =>
-  sorted.value.filter((event) => event.id !== lead.value.id && event.id !== secondary.value.id).slice(0, 3),
+// Real, published, upcoming events. Nothing on this page is invented when the
+// database is empty: the sections disappear and the empty copy explains why.
+const { data } = await useAsyncData('home-events', () =>
+  requestFetch<{ data: { items: EventSummary[]; total: number } }>('/api/v1/events', {
+    query: { pageSize: 12, sort: 'soonest' },
+  }),
 )
-const shownIds = computed(
-  () => new Set([lead.value.id, secondary.value.id, ...runnersUp.value.map((event) => event.id)]),
+
+const cards = computed(() =>
+  (data.value?.data.items ?? [])
+    .map((event) => toEventCard(event))
+    .filter((event): event is NonNullable<typeof event> => Boolean(event)),
 )
-const soon = computed(() => sorted.value.filter((event) => !shownIds.value.has(event.id)).slice(0, 6))
-const online = computed(() => demoEvents.filter((event) => event.format === 'online' && !shownIds.value.has(event.id)))
-const popularCommunities = computed(() => [...demoCommunities].sort((a, b) => b.members - a.members).slice(0, 5))
+const totalEvents = computed(() => data.value?.data.total ?? 0)
+const lead = computed(() => cards.value[0])
+const secondary = computed(() => cards.value[1])
+const runnersUp = computed(() => cards.value.slice(2, 5))
+const shownIds = computed(() => new Set(cards.value.slice(0, 5).map((event) => event.id)))
+const soon = computed(() => cards.value.filter((event) => !shownIds.value.has(event.id)).slice(0, 6))
+const online = computed(() => cards.value.filter((event) => event.format === 'online' && !shownIds.value.has(event.id)))
+
+// Organizers are derived from their real events; there is no separate fake list.
+const organizers = computed(() => {
+  const unique = new Map<string, { slug: string; displayName: string; count: number }>()
+  for (const event of data.value?.data.items ?? []) {
+    const existing = unique.get(event.organizer.slug)
+    if (existing) existing.count += 1
+    else unique.set(event.organizer.slug, { ...event.organizer, count: 1 })
+  }
+  return [...unique.values()].slice(0, 8)
+})
 
 const query = ref('')
 function search() {
@@ -65,11 +80,16 @@ const quickFilters = [
 
 const steps = ['one', 'two', 'three'] as const
 const soonRail = ref<{ scroll: (direction: 'prev' | 'next') => void } | null>(null)
-const communityRail = ref<{ scroll: (direction: 'prev' | 'next') => void } | null>(null)
 
-const eventCount = computed(() => formatNumber(demoEvents.length, locale.value as 'fa' | 'en'))
-const leadParts = computed(() => formatEventDate(lead.value.startsAt, locale.value as 'fa' | 'en'))
-const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale.value as 'fa' | 'en', t))
+const eventCount = computed(() => formatNumber(totalEvents.value, locale.value as 'fa' | 'en'))
+const leadParts = computed(() =>
+  lead.value ? formatEventDate(lead.value.startsAt, locale.value as 'fa' | 'en', lead.value.timeZone) : null,
+)
+const leadRelative = computed(() =>
+  lead.value
+    ? relativeDayLabel(lead.value.startsAt, locale.value as 'fa' | 'en', t, new Date(), lead.value.timeZone)
+    : '',
+)
 </script>
 
 <template>
@@ -144,7 +164,7 @@ const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale
         </div>
 
         <!-- A real event, treated as the visual anchor of the page. -->
-        <div class="relative">
+        <div v-if="lead" class="relative">
           <NuxtLink
             :to="localePath(`/events/${lead.id}`)"
             class="group relative block overflow-hidden rounded-[2rem] bg-ink shadow-3 ring-1 ring-ink/10"
@@ -174,10 +194,10 @@ const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale
 
             <div class="absolute inset-x-0 bottom-0 p-5 text-white">
               <div class="flex items-end gap-4">
-                <UiAppDateBadge :date="lead.startsAt" tone="solid" />
+                <UiAppDateBadge :date="lead.startsAt" :time-zone="lead.timeZone" tone="solid" />
                 <div class="min-w-0">
                   <p class="text-2xs font-semibold uppercase tracking-[var(--tracking-wide)] text-white/80">
-                    {{ leadRelative }} · {{ leadParts.time }}
+                    {{ leadRelative }} · {{ leadParts?.time }}
                   </p>
                   <h2 class="mt-1 text-xl font-extrabold leading-snug sm:text-2xl">{{ local(lead.title) }}</h2>
                   <p class="mt-1.5 flex items-center gap-1.5 text-xs text-white/85">
@@ -221,8 +241,14 @@ const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale
       </div>
     </section>
 
+    <section v-if="!cards.length" class="page-container pt-12 sm:pt-16">
+      <UiAppEmptyState icon="calendar" :title="t('home.emptyTitle')" :body="t('home.emptyBody')">
+        <UiAppButton :to="localePath('/organizer/events/new')">{{ t('home.emptyCta') }}</UiAppButton>
+      </UiAppEmptyState>
+    </section>
+
     <!-- ======================= ROW: two picks + list ==================== -->
-    <section class="page-container pt-12 sm:pt-16" :aria-labelledby="'featured-heading'">
+    <section v-if="secondary" class="page-container pt-12 sm:pt-16" :aria-labelledby="'featured-heading'">
       <UiAppSectionHeader
         id="featured-heading"
         :title="t('home.featuredTitle')"
@@ -253,8 +279,8 @@ const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale
             <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-xs font-medium text-muted">
               <span class="flex items-center gap-1.5">
                 <UiAppIcon name="calendar-day" :size="15" />
-                {{ relativeDayLabel(secondary.startsAt, locale as 'fa' | 'en', t) }} ·
-                {{ formatEventDate(secondary.startsAt, locale as 'fa' | 'en').time }}
+                {{ relativeDayLabel(secondary.startsAt, locale as 'fa' | 'en', t, new Date(), secondary.timeZone) }} ·
+                {{ formatEventDate(secondary.startsAt, locale as 'fa' | 'en', secondary.timeZone).time }}
               </span>
               <span class="flex items-center gap-1.5">
                 <UiAppIcon name="pin" :size="15" />
@@ -366,24 +392,29 @@ const leadRelative = computed(() => relativeDayLabel(lead.value.startsAt, locale
 
       <div id="communities-heading">
         <UiAppSectionHeader
-          :title="t('home.rails.communitiesTitle')"
-          :hint="t('home.rails.communitiesHint')"
-          :to="localePath('/communities')"
+          :title="t('home.rails.organizersTitle')"
+          :hint="t('home.rails.organizersHint')"
+          :to="localePath('/discover')"
           :see-all-label="t('common.seeAll')"
-          @prev="communityRail?.scroll('prev')"
-          @next="communityRail?.scroll('next')"
-        >
-          <template #controls><span /></template>
-        </UiAppSectionHeader>
-
-        <UiAppRail ref="communityRail" :label="t('a11y.railLabel')">
-          <UiAppCommunityMark
-            v-for="community in popularCommunities"
-            :key="community.id"
-            :community="community"
-            class="w-[13.5rem]"
-          />
-        </UiAppRail>
+        />
+        <div v-if="organizers.length" class="flex flex-col gap-2">
+          <NuxtLink
+            v-for="organizer in organizers"
+            :key="organizer.slug"
+            :to="localePath(`/organizers/${organizer.slug}`)"
+            class="flex items-center gap-3 rounded-lg bg-raised p-3 ring-1 ring-subtle-line/70 transition-shadow hover:shadow-1"
+          >
+            <UiAppAvatar :name="organizer.displayName" size="md" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-bold text-ink">{{ organizer.displayName }}</span>
+              <span class="block text-2xs text-muted">{{
+                t('home.rails.organizerEvents', { count: formatNumber(organizer.count, locale as 'fa' | 'en') })
+              }}</span>
+            </span>
+            <UiAppIcon :name="isRtl ? 'arrow-left' : 'arrow-right'" :size="16" class="shrink-0 text-subtle" />
+          </NuxtLink>
+        </div>
+        <p v-else class="rounded-md bg-sunken p-4 text-sm text-muted">{{ t('home.emptyBody') }}</p>
       </div>
     </section>
 

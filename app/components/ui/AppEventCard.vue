@@ -30,8 +30,10 @@ const title = computed(() => (ja.value ? props.event.title.fa : props.event.titl
 const city = computed(() => (ja.value ? props.event.city.fa : props.event.city.en))
 const venue = computed(() => (ja.value ? props.event.venue.fa : props.event.venue.en))
 const alt = computed(() => (ja.value ? props.event.image.alt.fa : props.event.image.alt.en))
-const parts = computed(() => formatEventDate(props.event.startsAt, locale.value as 'fa' | 'en'))
-const relative = computed(() => relativeDayLabel(props.event.startsAt, locale.value as 'fa' | 'en', t))
+const parts = computed(() => formatEventDate(props.event.startsAt, locale.value as 'fa' | 'en', props.event.timeZone))
+const relative = computed(() =>
+  relativeDayLabel(props.event.startsAt, locale.value as 'fa' | 'en', t, new Date(), props.event.timeZone),
+)
 const spotsLeft = computed(() => props.event.capacity - props.event.registered)
 const nearlyFull = computed(() => spotsLeft.value > 0 && spotsLeft.value <= 3)
 const full = computed(() => spotsLeft.value <= 0)
@@ -184,7 +186,12 @@ const arrow = computed(() => (isRtl.value ? 'arrow-left' : 'arrow-right'))
     :to="localePath(`/events/${props.event.id}`)"
     class="group flex items-center gap-3 rounded-md bg-raised px-3 py-3 ring-1 ring-subtle-line/70 transition-colors duration-200 hover:bg-sunken"
   >
-    <UiAppDateBadge :date="props.event.startsAt" size="sm" :tone="props.event.price === 'free' ? 'soft' : 'paper'" />
+    <UiAppDateBadge
+      :date="props.event.startsAt"
+      :time-zone="props.event.timeZone"
+      size="sm"
+      :tone="props.event.price === 'free' ? 'soft' : 'paper'"
+    />
     <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-semibold text-ink">{{ title }}</p>
       <p class="mt-0.5 flex items-center gap-1.5 truncate text-xs text-subtle">

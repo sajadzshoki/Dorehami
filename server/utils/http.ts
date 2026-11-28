@@ -198,6 +198,20 @@ export async function readBodyValidated<
   return parsed.data
 }
 
+/** Same validation contract as `readBodyValidated`, for query strings. */
+export function readQueryValidated<
+  Schema extends { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown } },
+>(event: H3Event, schema: Schema): unknown {
+  const parsed = schema.safeParse(getQuery(event))
+  if (!parsed.success) {
+    const issues = (parsed.error as { issues?: { path: (string | number)[]; message: string }[] }).issues ?? []
+    const fields: Record<string, string> = {}
+    for (const issue of issues) fields[issue.path.join('.') || 'query'] = issue.message
+    throw apiError(400, 'VALIDATION_FAILED', { fields })
+  }
+  return parsed.data
+}
+
 /* ---------------------------------------------------------------- sessions */
 
 /** Resolve the acting user from the session cookie, or `null`. */
@@ -213,6 +227,17 @@ export async function currentAuth(event: H3Event): Promise<AuthenticatedRequest 
 export async function requireAuth(event: H3Event): Promise<AuthenticatedRequest> {
   const auth = await currentAuth(event)
   if (!auth) throw apiError(401, 'UNAUTHENTICATED')
+  return auth
+}
+
+/**
+ * Platform admin gate (ADR-0006). `is_platform_admin` is granted out of band
+ * (SQL/CLI) and every use is audited by the mutation that follows; there is no
+ * self-service path to it and no client-supplied role anywhere.
+ */
+export async function requireAdmin(event: H3Event): Promise<AuthenticatedRequest> {
+  const auth = await requireAuth(event)
+  if (!auth.user.isPlatformAdmin) throw apiError(403, 'FORBIDDEN')
   return auth
 }
 

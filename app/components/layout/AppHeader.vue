@@ -104,7 +104,7 @@ function onEscape(event: KeyboardEvent) {
           icon="user"
           class="hidden rounded-pill sm:inline-flex"
         >
-          {{ t('app.preview') }}
+          {{ t('app.account') }}
         </UiAppButton>
 
         <button
@@ -166,7 +166,7 @@ function onEscape(event: KeyboardEvent) {
             class="mt-2 flex items-center gap-3 rounded-pill border border-subtle-line px-4 py-3 text-sm font-medium text-ink hover:bg-sunken"
           >
             <UiAppIcon name="user" :size="20" />
-            {{ t('app.preview') }}
+            {{ t('app.account') }}
           </NuxtLink>
 
           <!-- On a phone the island owns navigation, so the disclosure carries the

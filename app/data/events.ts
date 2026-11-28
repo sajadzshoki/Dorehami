@@ -29,6 +29,8 @@ export interface DemoEvent {
   category: CategoryId
   /** Start of the occurrence, ISO-8601 in UTC. */
   startsAt: string
+  /** IANA zone the event is scheduled in; display uses it (ADR-0009). */
+  timeZone?: string
   /** Duration in minutes. */
   durationMinutes: number
   city: LocalizedText

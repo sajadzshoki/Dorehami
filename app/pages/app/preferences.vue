@@ -9,6 +9,7 @@ const colorMode = useColorMode()
 const localePath = useLocalePath()
 const { isRtl } = useDirection()
 const ja = computed(() => locale.value === 'fa')
+const { user, authenticated } = useSession()
 
 useSeoMeta({
   title: () => t('meta.app.title'),
@@ -99,13 +100,13 @@ const profileFacts = computed(() => [
         </section>
       </div>
 
-      <!-- Profile: a card that says plainly there is no account yet. -->
+      <!-- Profile summary: the real signed-in identity, or a sign-in action. -->
       <aside class="rounded-xl bg-raised p-5 ring-1 ring-subtle-line/70">
         <div class="flex items-center gap-3">
-          <UiAppAvatar name="سارا احمدی" size="lg" />
+          <UiAppAvatar :name="user?.displayName || t('app.guest')" size="lg" />
           <div class="min-w-0">
-            <p class="truncate text-base font-extrabold text-ink">{{ t('app.greeting') }}</p>
-            <p class="text-2xs text-subtle">{{ t('app.preview') }}</p>
+            <p class="truncate text-base font-extrabold text-ink">{{ user?.displayName || t('app.guest') }}</p>
+            <p class="text-2xs text-subtle">{{ authenticated ? t('app.signedIn') : t('app.signedOut') }}</p>
           </div>
         </div>
         <dl class="mt-4 flex flex-col gap-2.5">
@@ -119,14 +120,14 @@ const profileFacts = computed(() => [
         </dl>
         <p class="mt-4 rounded-md bg-sunken p-3 text-2xs leading-relaxed text-muted">{{ t('app.profileNote') }}</p>
         <UiAppButton
-          :to="localePath('/app')"
+          :to="localePath(authenticated ? '/me/registrations' : '/login')"
           variant="ghost"
           size="sm"
           block
           class="mt-2 justify-between"
           :icon="isRtl ? 'arrow-right' : 'arrow-left'"
         >
-          {{ t('app.overview') }}
+          {{ authenticated ? t('registrations.title') : t('auth.verify') }}
         </UiAppButton>
       </aside>
     </div>

@@ -95,3 +95,35 @@ export async function closeDatabase(): Promise<void> {
 
 /** Schema migrations bookkeeping table (framework-level, no product entities). */
 export const MIGRATIONS_TABLE = 'drizzle.__drizzle_migrations'
+
+export interface PgError {
+  code?: string
+  constraint?: string
+}
+
+/**
+ * PostgreSQL unique-violation helper.
+ *
+ * The database is the last line of defence for uniqueness (partial indexes for
+ * active registrations, slug uniqueness); services translate the violation into
+ * a stable API error instead of leaking SQL. `constraint` narrows the check when
+ * a statement can violate more than one index.
+ */
+export function isUniqueViolation(error: unknown, constraint?: string): boolean {
+  const pgError = error as PgError | undefined
+  if (pgError?.code !== '23505') return false
+  return constraint ? pgError.constraint === constraint : true
+}
+
+/**
+ * A transaction handle used where a function is typed for the pool-bound
+ * `Database`. Drizzle's transaction type is structurally compatible for the
+ * statements these services run (select/insert/update/delete) but not assignable
+ * because it lacks `transaction()` (nested transactions are not used). Casting
+ * here keeps one signature for services that work both standalone and inside a
+ * caller's transaction.
+ */
+export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export function asDatabase(tx: DbTransaction): Database {
+  return tx as unknown as Database
+}

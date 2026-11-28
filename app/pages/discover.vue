@@ -1,21 +1,18 @@
 <script setup lang="ts">
-// Discovery — the page that has to feel like a product, not a form.
+// Discovery over the real API.
 //
-// Layout differs by breakpoint on purpose:
-//   * mobile: a sticky search, a chip rail, and one column of large cards
-//   * desktop: the same filters on the inline side, results in a mixed mosaic —
-//     the first card spans two rows, so scanning starts at one clear focal point
-//
-// Filtering is real: it reads and writes the URL query, so a filtered view is
-// linkable, survives reload, and the back button behaves.
-
-import { demoEvents } from '~/data/events'
+// The URL is the single source of truth for filters: every control writes the
+// query and every query change refetches on the server. That keeps a filtered
+// view linkable, reloadable and shareable, and means the first HTML contains the
+// results (SEO-AND-PERFORMANCE §3) instead of an empty shell.
 import { categories } from '~/config/categories'
+import { toEventCard } from '~/utils/event-view'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const router = useRouter()
+const requestFetch = useRequestFetch()
 const ja = computed(() => locale.value === 'fa')
 
 useSeoMeta({
@@ -24,27 +21,77 @@ useSeoMeta({
 })
 
 // ---------------------------------------------------------------- state ----
-const queryFromUrl = () => {
-  const value = route.query
-  return {
-    q: typeof value.q === 'string' ? value.q : '',
-    city: typeof value.city === 'string' ? value.city : '',
-    category: typeof value.category === 'string' ? value.category : '',
-    when: typeof value.when === 'string' ? value.when : '',
-    price: typeof value.price === 'string' ? value.price : '',
-    format: typeof value.format === 'string' ? value.format : '',
-    sort: typeof value.sort === 'string' ? value.sort : 'soonest',
-  }
+const filters = reactive({
+  q: typeof route.query.q === 'string' ? route.query.q : '',
+  city: typeof route.query.city === 'string' ? route.query.city : '',
+  category: typeof route.query.category === 'string' ? route.query.category : '',
+  when: typeof route.query.when === 'string' ? route.query.when : '',
+  format: typeof route.query.format === 'string' ? route.query.format : '',
+  sort: typeof route.query.sort === 'string' ? route.query.sort : 'soonest',
+  page: Number(route.query.page) > 0 ? Number(route.query.page) : 1,
+})
+
+/** `YYYY-MM-DD` for today + offset in the product timezone (Asia/Tehran). */
+function localDate(offsetDays: number): string {
+  const date = new Date(Date.now() + offsetDays * 86_400_000)
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
 }
 
-const filters = reactive(queryFromUrl())
+const apiQuery = computed(() => {
+  const query: Record<string, string | number> = { pageSize: 12, page: filters.page }
+  if (filters.q.trim()) query.q = filters.q.trim()
+  if (filters.city) query.city = filters.city
+  if (filters.category) query.category = filters.category
+  if (filters.format) query.format = filters.format === 'in-person' ? 'in_person' : filters.format
+  if (filters.sort !== 'soonest') query.sort = filters.sort
+  if (filters.when === 'week') {
+    query.from = localDate(0)
+    query.to = localDate(7)
+  }
+  if (filters.when === 'month') {
+    query.from = localDate(0)
+    query.to = localDate(30)
+  }
+  return query
+})
 
-/** Keep the URL honest without growing the history on every keystroke. */
+const { data, status } = await useAsyncData(
+  'discover',
+  () =>
+    requestFetch<{
+      data: { items: Parameters<typeof toEventCard>[0][]; total: number; hasMore: boolean }
+    }>('/api/v1/events', { query: apiQuery.value }),
+  { watch: [apiQuery] },
+)
+
+const catalog = await useAsyncData('catalog', () =>
+  requestFetch<{ data: { cities: { slug: string; nameFa: string; nameEn: string }[] } }>('/api/v1/catalog'),
+)
+
+const results = computed(() =>
+  (data.value?.data.items ?? [])
+    .map((event) => toEventCard(event))
+    .filter((event): event is NonNullable<typeof event> => Boolean(event)),
+)
+const total = computed(() => data.value?.data.total ?? 0)
+const hasMore = computed(() => data.value?.data.hasMore ?? false)
+const pending = computed(() => status.value === 'pending')
+
+// --------------------------------------------------------------- filters ---
 function syncUrl(replace = true) {
   const query: Record<string, string> = {}
-  for (const [key, value] of Object.entries(filters)) {
-    if (value && !(key === 'sort' && value === 'soonest')) query[key] = value
-  }
+  if (filters.q.trim()) query.q = filters.q.trim()
+  if (filters.city) query.city = filters.city
+  if (filters.category) query.category = filters.category
+  if (filters.when) query.when = filters.when
+  if (filters.format) query.format = filters.format
+  if (filters.sort !== 'soonest') query.sort = filters.sort
+  if (filters.page > 1) query.page = String(filters.page)
   const target = { path: localePath('/discover'), query }
   return replace ? router.replace(target) : router.push(target)
 }
@@ -54,17 +101,38 @@ watch(
   () => filters.q,
   () => {
     clearTimeout(debounce)
-    debounce = setTimeout(() => void writeUrl(), 350)
+    debounce = setTimeout(() => void syncUrl(), 350)
   },
 )
 
-// --------------------------------------------------------------- options ---
+watch(
+  () => [filters.city, filters.category, filters.when, filters.format, filters.sort],
+  () => {
+    filters.page = 1
+    void syncUrl()
+  },
+)
+
+watch(
+  () => route.query,
+  () => {
+    // Back/forward: adopt the URL rather than fighting it.
+    filters.q = typeof route.query.q === 'string' ? route.query.q : ''
+    filters.city = typeof route.query.city === 'string' ? route.query.city : ''
+    filters.category = typeof route.query.category === 'string' ? route.query.category : ''
+    filters.when = typeof route.query.when === 'string' ? route.query.when : ''
+    filters.format = typeof route.query.format === 'string' ? route.query.format : ''
+    filters.sort = typeof route.query.sort === 'string' ? route.query.sort : 'soonest'
+    filters.page = Number(route.query.page) > 0 ? Number(route.query.page) : 1
+  },
+)
+
 const cityOptions = computed(() => [
   { value: '', label: t('discover.anyCity') },
-  { value: 'tehran', label: ja.value ? 'تهران' : 'Tehran' },
-  { value: 'isfahan', label: ja.value ? 'اصفهان' : 'Isfahan' },
-  { value: 'shiraz', label: ja.value ? 'شیراز' : 'Shiraz' },
-  { value: 'tabriz', label: ja.value ? 'تبریز' : 'Tabriz' },
+  ...(catalog.data.value?.data.cities ?? []).map((city) => ({
+    value: city.slug,
+    label: ja.value ? city.nameFa : city.nameEn,
+  })),
 ])
 
 const categoryChips = computed(() => [
@@ -83,12 +151,6 @@ const whenChips = computed(() => [
   { value: 'month', label: t('discover.thisMonth') },
 ])
 
-const priceChips = computed(() => [
-  { value: '', label: t('discover.anyPrice') },
-  { value: 'free', label: t('discover.freeOnly') },
-  { value: 'paid', label: t('discover.paidOnly') },
-])
-
 const formatChips = computed(() => [
   { value: '', label: t('discover.anyFormat') },
   { value: 'in-person', label: t('common.inPerson') },
@@ -103,97 +165,28 @@ const sortOptions = computed(() => [
 
 const filtersOpen = ref(false)
 const activeCount = computed(
-  () => [filters.city, filters.when, filters.price, filters.format, filters.category].filter(Boolean).length,
+  () => [filters.city, filters.when, filters.format, filters.category].filter(Boolean).length,
 )
 
-// --------------------------------------------------------------- results ---
-const results = computed(() => {
-  const base = new Date('2026-11-28T00:00:00.000Z').getTime()
-  const week = base + 7 * 86_400_000
-  const month = base + 30 * 86_400_000
-  const needle = filters.q.trim().toLowerCase()
-
-  const filtered = demoEvents.filter((event) => {
-    if (needle) {
-      const haystack =
-        `${event.title.fa} ${event.title.en} ${event.summary.fa} ${event.summary.en} ${event.city.fa} ${event.city.en} ${event.venue.fa} ${event.venue.en}`.toLowerCase()
-      if (!haystack.includes(needle)) return false
-    }
-    if (filters.city && event.cityId !== filters.city) return false
-    if (filters.category && event.category !== filters.category) return false
-    if (filters.format && event.format !== filters.format) return false
-    if (filters.price && event.price !== filters.price) return false
-    const start = new Date(event.startsAt).getTime()
-    if (filters.when === 'week' && start > week) return false
-    if (filters.when === 'month' && start > month) return false
-    return true
-  })
-
-  return filtered.sort((a, b) => {
-    if (filters.sort === 'popular') return b.registered / b.capacity - a.registered / a.capacity
-    if (filters.sort === 'newest') return b.startsAt.localeCompare(a.startsAt)
-    return a.startsAt.localeCompare(b.startsAt)
-  })
-})
-
-// The URL may arrive with filters already chosen (links from the homepage), so the
-// reactive filters are the single source of truth and the URL follows them. Query
-// changes that came from this page are ignored, which avoids a write/read loop.
-let writingUrl = false
-async function writeUrl() {
-  writingUrl = true
-  try {
-    await syncUrl()
-  } finally {
-    await nextTick()
-    writingUrl = false
-  }
-}
-
-watch(
-  () => [filters.city, filters.category, filters.when, filters.price, filters.format, filters.sort],
-  () => void writeUrl(),
-)
-
-watch(
-  () => route.query,
-  () => {
-    if (writingUrl) return
-    Object.assign(filters, queryFromUrl())
-  },
+const resultLabel = computed(() =>
+  t('discover.results', { count: formatNumber(total.value, locale.value as 'fa' | 'en') }),
 )
 
 function reset() {
-  Object.assign(filters, { q: '', city: '', category: '', when: '', price: '', format: '', sort: 'soonest' })
-  void writeUrl()
+  Object.assign(filters, { q: '', city: '', category: '', when: '', format: '', sort: 'soonest', page: 1 })
+  void syncUrl()
 }
 
-// ---------------------------------------------------------------- loading --
-// Results are rendered on the server (they are the point of the page), so the HTML
-// is complete before hydration. The skeleton is used only while a filter change is
-// being applied, which is a real, if brief, state.
-const pending = ref(false)
-let pendingTimer: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => [filters.q, filters.city, filters.category, filters.when, filters.price, filters.format, filters.sort],
-  () => {
-    pending.value = true
-    clearTimeout(pendingTimer)
-    pendingTimer = setTimeout(() => {
-      pending.value = false
-    }, 180)
-  },
-)
-onBeforeUnmount(() => clearTimeout(pendingTimer))
+function goPage(delta: number) {
+  filters.page = Math.max(1, filters.page + delta)
+  void syncUrl(false)
+}
 
-const resultLabel = computed(() =>
-  t('discover.results', { count: formatNumber(results.value.length, locale.value as 'fa' | 'en') }),
-)
+onBeforeUnmount(() => clearTimeout(debounce))
 </script>
 
 <template>
   <div class="pb-4">
-    <!-- ------------------------------------------------------------ header -->
     <section class="border-b border-subtle-line bg-raised/60">
       <div class="page-container pb-5 pt-8 sm:pb-6 sm:pt-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
@@ -211,7 +204,6 @@ const resultLabel = computed(() =>
           </p>
         </div>
 
-        <!-- Search stays reachable while scrolling on mobile. -->
         <form class="sticky top-[var(--layout-header)] z-20 mt-5 sm:static" role="search" @submit.prevent="syncUrl()">
           <label for="discover-search" class="sr-only">{{ t('common.search') }}</label>
           <div
@@ -253,7 +245,6 @@ const resultLabel = computed(() =>
           </div>
         </form>
 
-        <!-- Category chips: the fastest way to narrow, always visible. -->
         <div class="mt-4">
           <UiAppFilterChips v-model="filters.category" :options="categoryChips" :label="t('discover.categoryLabel')" />
         </div>
@@ -261,7 +252,6 @@ const resultLabel = computed(() =>
     </section>
 
     <div class="page-container mt-6 grid gap-8 lg:grid-cols-[17rem_1fr] lg:items-start">
-      <!-- ------------------------------------------------------- filters -->
       <aside
         id="discover-filters"
         class="lg:sticky lg:top-[calc(var(--layout-header)+1rem)]"
@@ -297,16 +287,6 @@ const resultLabel = computed(() =>
             </fieldset>
 
             <fieldset>
-              <legend class="mb-2 text-xs font-semibold text-ink">{{ t('discover.priceLabel') }}</legend>
-              <UiAppFilterChips
-                v-model="filters.price"
-                :options="priceChips"
-                :label="t('discover.priceLabel')"
-                :scrollable="false"
-              />
-            </fieldset>
-
-            <fieldset>
               <legend class="mb-2 text-xs font-semibold text-ink">{{ t('discover.formatLabel') }}</legend>
               <UiAppFilterChips
                 v-model="filters.format"
@@ -316,7 +296,6 @@ const resultLabel = computed(() =>
               />
             </fieldset>
 
-            <!-- A small taste-making panel: not a filter, but useful and human. -->
             <div class="rounded-md bg-brand-soft p-3.5">
               <p class="flex items-center gap-1.5 text-xs font-extrabold text-brand-strong">
                 <UiAppIcon name="sparkles" :size="15" />
@@ -328,7 +307,6 @@ const resultLabel = computed(() =>
         </div>
       </aside>
 
-      <!-- ------------------------------------------------------- results -->
       <section aria-live="polite" :aria-busy="pending">
         <div class="mb-4 flex items-center justify-between gap-3">
           <p class="text-sm text-muted">
@@ -347,8 +325,6 @@ const resultLabel = computed(() =>
           </div>
         </div>
 
-        <!-- Loading: real skeletons shaped like the cards they replace, plus the
-             shared ring so the wait is visible before the skeletons paint. -->
         <p v-if="pending" class="mb-3 inline-flex items-center gap-2 text-xs font-medium text-muted">
           <UiAppLoader :size="15" />
           {{ t('common.loading') }}
@@ -363,18 +339,15 @@ const resultLabel = computed(() =>
           </div>
         </div>
 
-        <!-- Empty -->
         <UiAppEmptyState
           v-else-if="results.length === 0"
           icon="search"
           :title="t('discover.emptyTitle')"
           :body="t('discover.emptyBody')"
         >
-          <UiAppButton variant="secondary" :icon="'filter'" @click="reset">{{ t('discover.emptyReset') }}</UiAppButton>
+          <UiAppButton variant="secondary" icon="filter" @click="reset">{{ t('discover.emptyReset') }}</UiAppButton>
         </UiAppEmptyState>
 
-        <!-- Results: a mosaic. The first card is larger, which gives the page a
-             focal point instead of a uniform grid. -->
         <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <UiAppEventCard
             v-for="(event, index) in results"
@@ -386,11 +359,22 @@ const resultLabel = computed(() =>
           />
         </div>
 
-        <!-- A closing note keeps the sample-data honesty in the product surface. -->
-        <p class="mt-8 flex items-start gap-2 rounded-md bg-sunken p-3 text-xs text-muted">
-          <UiAppIcon name="info" :size="16" class="mt-0.5 shrink-0" />
-          {{ t('home.emptyBody') }}
-        </p>
+        <nav v-if="total > 12" class="mt-6 flex items-center justify-between gap-3" :aria-label="t('discover.pages')">
+          <UiAppButton variant="secondary" size="sm" :disabled="filters.page <= 1 || pending" @click="goPage(-1)">
+            {{ t('common.previous') }}
+          </UiAppButton>
+          <p class="text-xs text-muted">
+            {{
+              t('discover.pageOf', {
+                page: formatNumber(filters.page, locale as 'fa' | 'en'),
+                pages: formatNumber(Math.max(1, Math.ceil(total / 12)), locale as 'fa' | 'en'),
+              })
+            }}
+          </p>
+          <UiAppButton variant="secondary" size="sm" :disabled="!hasMore || pending" @click="goPage(1)">
+            {{ t('common.next') }}
+          </UiAppButton>
+        </nav>
       </section>
     </div>
   </div>

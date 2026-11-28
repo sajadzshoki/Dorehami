@@ -23,6 +23,8 @@ export const primaryNav: NavItem[] = [
 
 /** Destinations that only fit the desktop header (and the footer). */
 export const secondaryNav: NavItem[] = [
+  { labelKey: 'nav.yourEvents', to: '/me/registrations', icon: 'ticket' },
+  { labelKey: 'nav.organizer', to: '/organizer', icon: 'communities' },
   { labelKey: 'nav.about', to: '/about', icon: 'info' },
   { labelKey: 'nav.help', to: '/help', icon: 'sparkles' },
 ]

@@ -42,6 +42,18 @@
     },
     "offline": {
       "title": "Connection lost — Dorehami"
+    },
+    "login": {
+      "title": "Sign in — Dorehami",
+      "description": "Sign in with your phone number."
+    },
+    "organizer": {
+      "title": "Organizer — Dorehami",
+      "description": "Create events, publish them, and manage capacity."
+    },
+    "registrations": {
+      "title": "My gatherings — Dorehami",
+      "description": "Your registrations and their status."
     }
   },
   "nav": {
@@ -56,14 +68,15 @@
     "closeMenu": "Close menu",
     "skipToContent": "Skip to main content",
     "home": "Home",
-    "yourEvents": "My gatherings"
+    "yourEvents": "My gatherings",
+    "organizer": "Organizer"
   },
   "footer": {
     "explore": "Explore",
     "product": "Dorehami",
     "design": "Design system",
     "rights": "Dorehami — built for being together.",
-    "note": "This build is the technical foundation and design system; the events shown are samples.",
+    "note": "Find gatherings from real hosts, register, and keep your plans in one place.",
     "tagline": "It starts with a simple “shall we?”."
   },
   "common": {
@@ -81,7 +94,14 @@
     "free": "Free",
     "online": "Online",
     "inPerson": "In person",
-    "persian": "Persian"
+    "persian": "Persian",
+    "previous": "Previous",
+    "next": "Next",
+    "save": "Save",
+    "retry": "Retry",
+    "delete": "Delete",
+    "edit": "Edit",
+    "back": "Back"
   },
   "a11y": {
     "mainContent": "Main content",
@@ -128,7 +148,7 @@
         "body": "Afterwards, follow the same people in their community and build the next one."
       }
     },
-    "emptyBody": "This build is not connected to real data yet; what you see here is a sample.",
+    "emptyBody": "The first gatherings will appear here. If you host, you can create one right now.",
     "weeklyTitle": "One pick every Friday",
     "weeklyBody": "Each week a few selected gatherings appear here — not hundreds of loosely related options.",
     "rails": {
@@ -137,11 +157,16 @@
       "onlineTitle": "Join from anywhere",
       "onlineHint": "Online gatherings, no commute",
       "communitiesTitle": "Communities you belong to",
-      "communitiesHint": "Someone is there between gatherings, too"
+      "communitiesHint": "Someone is there between gatherings, too",
+      "organizersTitle": "Organizers",
+      "organizersHint": "The people behind these gatherings.",
+      "organizerEvents": "{count} events"
     },
     "quickFilters": {
       "label": "What are you looking for?"
-    }
+    },
+    "emptyTitle": "No gatherings are published yet",
+    "emptyCta": "Browse all events"
   },
   "discover": {
     "title": "What is on tonight?",
@@ -170,7 +195,9 @@
     "clear": "Clear filters",
     "emptyTitle": "Nothing matches those filters",
     "emptyBody": "Narrow filters can rule everything out. Remove one and look again.",
-    "emptyReset": "Clear filters"
+    "emptyReset": "Clear filters",
+    "pages": "Pagination",
+    "pageOf": "Page {page} of {pages}"
   },
   "event": {
     "breadcrumbEvents": "Gatherings",
@@ -197,7 +224,37 @@
     "moreLikeThisHint": "From the same category or city.",
     "demoNotice": "This page is a sample; real registration arrives with a later product phase.",
     "calendarNote": "Adds to your calendar — no separate reminder needed.",
-    "attendeeNote": "{count} people have taken a spot."
+    "attendeeNote": "{count} people have taken a spot.",
+    "schedule": "Schedule",
+    "occurrencesHeading": "Sessions",
+    "occurrencesHint": "All times are in {timezone}.",
+    "registerCta": "Register",
+    "signInCta": "Sign in to register",
+    "cancelRegistration": "Cancel registration",
+    "noUpcoming": "No upcoming session",
+    "noUpcomingTitle": "No upcoming session",
+    "noUpcomingBody": "This event has no future scheduled session.",
+    "cancelledEvent": "Cancelled",
+    "cancelledOccurrence": "This session was cancelled",
+    "joinLink": "Open the online session",
+    "addToCalendar": "Add to calendar",
+    "organizerLabel": "Host",
+    "hybridNote": "In person and online",
+    "registrationNote": "Registering records your intent to attend; attendance is confirmed separately.",
+    "minutes": "{count} min",
+    "hours": "{count} hr",
+    "notice": {
+      "registered": "You are registered.",
+      "cancelled": "Your registration was cancelled."
+    },
+    "errors": {
+      "title": "Registration failed",
+      "full": "This session is full.",
+      "registered": "You already hold a registration for this session.",
+      "closed": "Registration is closed for this session.",
+      "rateLimited": "Too many requests; try again shortly.",
+      "generic": "Something went wrong; please retry."
+    }
   },
   "calendar": {
     "title": "Month calendar",
@@ -429,13 +486,13 @@
     }
   },
   "app": {
-    "preview": "Preview",
+    "preview": "My account",
     "previewNote": "This is the signed-in shell. Sign-in and accounts arrive in a later phase; nothing is read or stored.",
     "shellLabel": "Account navigation",
     "overview": "My gatherings",
     "preferences": "Display preferences",
     "backToSite": "Back to the site",
-    "greeting": "Hi, Sara",
+    "greeting": "Hello",
     "overviewTitle": "What does this week look like?",
     "overviewLead": "The gatherings you have a spot in, all in one place.",
     "nextUp": "Next up",
@@ -452,7 +509,16 @@
     "themeLabel": "Theme",
     "themeHint": "Light is the default; your choice stays in this browser.",
     "calendarPrefLabel": "Calendar",
-    "profileNote": "A real profile arrives together with authentication in a later phase."
+    "profileNote": "Your display name and account settings come from your real profile.",
+    "signInTitle": "Sign in to see your agenda",
+    "signInBody": "Use your phone number and your registrations will stay here.",
+    "noUpcoming": "You have not registered for a gathering yet",
+    "hostTitle": "Host your own gathering",
+    "hostBody": "Start in the organizer panel: create a draft, then publish it when you are ready.",
+    "account": "My account",
+    "guest": "Guest",
+    "signedIn": "Signed in",
+    "signedOut": "Signed out"
   },
   "theme": {
     "light": "Light",
@@ -490,5 +556,128 @@
     "cultureDesc": "Books, photography and the city",
     "sportDesc": "Moving together outdoors",
     "craftDesc": "Making something with your hands"
+  },
+  "auth": {
+    "eyebrow": "Sign in",
+    "title": "Welcome back",
+    "lead": "Enter your phone number and we will send you a one-time code.",
+    "phoneLabel": "Phone number",
+    "codeLabel": "Verification code",
+    "codeHint": "Enter the code sent to {phone}.",
+    "sendCode": "Send code",
+    "verify": "Sign in",
+    "changePhone": "Change number",
+    "resend": "Send again",
+    "resendIn": "Send again in {seconds}s",
+    "signedInTitle": "You are signed in",
+    "signedInBody": "{name}, manage your registrations and hosted events here.",
+    "signOut": "Sign out",
+    "privacyNote": "Signing in uses your number only for authentication and event notices.",
+    "errorTitle": "Sign-in failed",
+    "errors": {
+      "code": "That code is not correct.",
+      "expired": "The code expired; request a new one.",
+      "locked": "Too many attempts; try again shortly.",
+      "cooldown": "Please wait a moment before requesting again.",
+      "rateLimited": "Too many requests; try again shortly.",
+      "provider": "The SMS could not be sent; please retry.",
+      "phone": "Enter a valid phone number.",
+      "generic": "Something went wrong; please retry."
+    }
+  },
+  "organizer": {
+    "title": "Organizer",
+    "lead": "Create events, manage sessions, and keep capacity under control.",
+    "activateTitle": "Become an organizer",
+    "activateLead": "Choose the name attendees will see on your events.",
+    "displayName": "Organizer name",
+    "activate": "Activate organizer",
+    "newEvent": "New event",
+    "myEvents": "My events",
+    "noEvents": "You have not created an event yet.",
+    "status": "Status",
+    "trust": "Trust level",
+    "trustNew": "New — requires review",
+    "trustEstablished": "Established",
+    "viewPublic": "View public page",
+    "manage": "Manage",
+    "editEvent": "Edit event",
+    "publish": "Publish",
+    "publishHint": "Until it is published, the event is not in discovery.",
+    "cancelEvent": "Cancel event",
+    "cancelReason": "Cancellation reason (shown to registrants)",
+    "cancelConfirm": "All upcoming sessions are cancelled and registrants are notified.",
+    "occurrences": "Sessions",
+    "addOccurrence": "Add session",
+    "editOccurrence": "Edit session",
+    "cancelOccurrence": "Cancel session",
+    "series": "Recurrence rule",
+    "frequency": "Frequency",
+    "interval": "Interval",
+    "weekdays": "Weekdays",
+    "count": "Occurrences",
+    "until": "Until date",
+    "updateSeries": "Update recurrence",
+    "seriesHint": "Sessions with registrations or manual edits are never moved.",
+    "capacity": "Capacity",
+    "capacityDefault": "Default capacity",
+    "published": "Published",
+    "cancelled": "Cancelled",
+    "draft": "Draft",
+    "pending_review": "Pending review",
+    "rejected": "Rejected",
+    "unpublished": "Unpublished",
+    "saved": "Saved",
+    "error": "Could not save",
+    "signInRequired": "Sign in to manage events.",
+    "form": {
+      "title": "Title",
+      "description": "Description",
+      "format": "Format",
+      "city": "City",
+      "venue": "Venue",
+      "onlineUrl": "Online join link",
+      "capacity": "Capacity",
+      "categories": "Categories (1–3)",
+      "startAt": "Starts",
+      "timezone": "Time zone",
+      "duration": "Duration (minutes)",
+      "recurring": "Recurring event",
+      "create": "Create event",
+      "createAndPublish": "Create and publish",
+      "chooseCategories": "Choose at least one category.",
+      "tooManyCategories": "At most three categories.",
+      "endAt": "Ends",
+      "stale": "This session changed before your save; refresh the page.",
+      "capacityBelow": "Capacity cannot be lower than the confirmed registrations.",
+      "invalidUrl": "The link must start with http or https.",
+      "chooseWeekday": "Choose at least one weekday.",
+      "required": "This field is required.",
+      "startFuture": "The start must be in the future.",
+      "invalidTime": "The time or time zone is not valid."
+    },
+    "hybrid": "Hybrid",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "suspended": "Your organizer capability is suspended.",
+    "edited": "Edited",
+    "occurrencesHint": "Each session is independent; cancelling one does not cancel the series.",
+    "materialHint": "Changing format, city, venue or the online link notifies confirmed registrants.",
+    "nameRequired": "Enter at least two characters."
+  },
+  "registrations": {
+    "title": "My gatherings",
+    "lead": "Your registrations, soonest first.",
+    "empty": "You have not registered for anything yet.",
+    "emptyCta": "Browse events",
+    "cancel": "Cancel registration",
+    "cancelled": "Cancelled",
+    "cancelledByEvent": "Cancelled by the organizer",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "status": "Status",
+    "signIn": "Sign in to see your registrations.",
+    "cancelConfirm": "Your registration is cancelled and the seat is released."
   }
 }
