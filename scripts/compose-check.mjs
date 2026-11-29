@@ -185,6 +185,65 @@ record(
   JSON.stringify(app?.networks),
 )
 record('both files declare the same project name', base.name === overlay.name, `${base.name} vs ${overlay.name}`)
+// ---------------------------------------------------------------- edge and ops
+const proxy = overlay.services?.proxy ?? {}
+record('public edge service exists', Boolean(proxy.image), String(proxy.image ?? 'missing'))
+record(
+  'edge publishes only HTTP/HTTPS',
+  JSON.stringify(proxy.ports) === JSON.stringify(['80:80', '443:443']),
+  JSON.stringify(proxy.ports ?? []),
+)
+record(
+  'edge waits for application readiness',
+  proxy.depends_on?.app?.condition === 'service_healthy',
+  JSON.stringify(proxy.depends_on ?? {}),
+)
+record('edge is read-only', proxy.read_only === true, String(proxy.read_only))
+record(
+  'edge drops capabilities except NET_BIND_SERVICE',
+  JSON.stringify(proxy.cap_drop) === JSON.stringify(['ALL']) &&
+    JSON.stringify(proxy.cap_add) === JSON.stringify(['NET_BIND_SERVICE']),
+  `${JSON.stringify(proxy.cap_drop)} + ${JSON.stringify(proxy.cap_add)}`,
+)
+record('edge has a health check', Boolean(proxy.healthcheck?.test), JSON.stringify(proxy.healthcheck?.test))
+record('edge joins the private network', (proxy.networks ?? []).includes('internal'), JSON.stringify(proxy.networks))
+record(
+  'edge template and TLS mounts are read-only',
+  (proxy.volumes ?? []).every((volume) => String(volume).endsWith(':ro')),
+  JSON.stringify(proxy.volumes ?? []),
+)
+record(
+  'application waits for MinIO as well as PostgreSQL',
+  JSON.stringify(app?.depends_on?.minio) === JSON.stringify({ condition: 'service_healthy' }),
+  JSON.stringify(app?.depends_on ?? {}),
+)
+record(
+  'MinIO browser console is disabled in production',
+  overlay.services?.minio?.environment?.MINIO_BROWSER === 'off',
+  String(overlay.services?.minio?.environment?.MINIO_BROWSER ?? 'missing'),
+)
+const effectiveServices = {
+  app,
+  proxy: overlay.services?.proxy,
+  postgres: overlay.services?.postgres,
+  minio: overlay.services?.minio,
+}
+const limited = Object.values(effectiveServices).every(
+  (service) => Boolean(service?.mem_limit) && Boolean(service?.cpus),
+)
+record('every long-running service has CPU/memory limits', limited, 'app, proxy, postgres, minio')
+record(
+  'every long-running service uses bounded JSON logs',
+  Object.values(effectiveServices).every(
+    (service) => service?.logging?.driver === 'json-file' && Boolean(service?.logging?.options?.['max-size']),
+  ),
+  'json-file + max-size',
+)
+record(
+  'application and edge restart automatically',
+  app?.restart === 'unless-stopped' && proxy.restart === 'unless-stopped',
+  `${app?.restart}/${proxy.restart}`,
+)
 
 // Optional schema validation against the public Compose Specification.
 if (process.argv.includes('--schema')) {

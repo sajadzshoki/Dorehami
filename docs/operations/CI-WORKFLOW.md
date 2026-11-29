@@ -19,8 +19,8 @@ Every command it runs is already verified locally:
 
 | Job | Local equivalent | Local result |
 |---|---|---|
-| `verify` | `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm build && pnpm scan:artifacts` | all pass |
-| `migrations` | `pnpm test:integration` | 108 tests pass (whole integration suite) |
+| `verify` | `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm config:check && pnpm scan:secrets && pnpm proxy:check && pnpm build && pnpm scan:artifacts` | all pass |
+| `migrations` | `pnpm test:integration && pnpm backup:drill` | 108 integration tests + 8 backup-drill checks pass |
 | `image` | `docker build` ×2, `docker image inspect`, then `scripts/image-check.ts --runtime-only` | **this job is the one that closes the remaining AC-P1 7/10/11 gap**; it has never run |
 | `compose` (added in Phase 2) | `pnpm compose:check --schema` and `docker compose config` | offline checks pass (27); `docker compose config` needs a Docker CLI |
 
@@ -97,6 +97,9 @@ jobs:
       - name: Configuration checks
         run: pnpm config:check
 
+      - name: Reverse-proxy contract
+        run: pnpm proxy:check
+
       - name: Secret scan (repository)
         run: pnpm scan:secrets
 
@@ -126,6 +129,9 @@ jobs:
 
       - name: PostgreSQL connectivity and migration failure drill
         run: pnpm test:integration
+
+      - name: Backup/restore drill (real pg_dump + pg_restore)
+        run: pnpm backup:drill
 
   image:
     name: Application image (ADR-0018)
@@ -159,7 +165,21 @@ jobs:
         run: DOREHAMI_IMAGE_TAG=dorehami-app:run2 node --import tsx scripts/image-check.ts --runtime-only
 
       - name: Compose definitions are valid
+        env:
+          APP_IMAGE_DIGEST: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          DOMAIN: example.com
+          APP_BASE_URL: https://example.com
+          DATABASE_URL: postgres://dorehami@postgres:5432/dorehami
+          POSTGRES_PASSWORD: ci-password
+          MINIO_ROOT_USER: ci-user
+          MINIO_ROOT_PASSWORD: ci-password
+          SESSION_SECRET: ci-session-secret-0123456789abcdef
+          SMS_PROVIDER: kavenegar
+          KAVENEGAR_API_KEY: ci-key
+          KAVENEGAR_SENDER: '1000'
+          MINIO_ACCESS_KEY: ci-key
+          MINIO_SECRET_KEY: ci-secret
         run: |
           pnpm compose:check
-          docker compose -f compose.yaml -f compose.prod.yaml --env-file .env.ci config --quiet
+          docker compose -f compose.yaml -f compose.prod.yaml config --quiet
 ```

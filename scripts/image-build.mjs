@@ -132,6 +132,7 @@ cpSync(join(stageDeps, 'node_modules'), join(rootfs, 'node_modules'), { recursiv
 cpSync(join(ROOT, 'db/migrations'), join(rootfs, 'db/migrations'), { recursive: true })
 mkdirSync(join(rootfs, 'scripts'), { recursive: true })
 cpSync(join(ROOT, 'scripts/db-migrate.mjs'), join(rootfs, 'scripts/db-migrate.mjs'))
+cpSync(join(ROOT, 'scripts/minio-check.mjs'), join(rootfs, 'scripts/minio-check.mjs'))
 cpSync(join(ROOT, 'package.json'), join(rootfs, 'package.json'))
 // pnpm writes bookkeeping files containing timestamps and absolute host paths
 // (`prunedAt`, `lastValidatedTimestamp`, `stage-deps`). They are not part of the

@@ -96,3 +96,17 @@ suite (including the empty-database and retry drills). Rollback is not a DDL-dow
 path per the project policy: restore from the pre-migration backup and roll the
 application back. `system_settings` holds no secrets, so a restore does not involve
 credential rotation.
+
+
+## Restore branch (Phase 9)
+
+If a migration must be undone because the schema is genuinely inconsistent (not
+merely a bad application release), do not edit `drizzle.__drizzle_migrations` by
+hand. Stop the app, restore the last verified dump into the existing database with
+`scripts/db-restore.sh`, then run `node scripts/db-migrate.mjs` for anything newer
+than the dump. The restore script verifies the dump checksum and runs in one
+transaction. See `BACKUP-AND-RESTORE.md` and `DISASTER-RECOVERY.md`.
+
+A plain application rollback by image digest does **not** restore the schema:
+migrations are forward-only and expand/contract must keep the previous release
+compatible.

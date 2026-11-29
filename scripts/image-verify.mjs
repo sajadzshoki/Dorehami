@@ -19,7 +19,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
@@ -96,7 +96,9 @@ function walk(dir, prefix = '.') {
     for (const name of readdirSync(current.dir).sort()) {
       const full = join(current.dir, name)
       const rel = `${current.prefix}/${name}`
-      const stats = statSync(full, { throwIfNoEntry: false })
+      // lstat, never stat: pnpm's virtual store contains symlinks, and following
+      // them turns this walk into a cycle (or an unbounded duplicate tree).
+      const stats = lstatSync(full, { throwIfNoEntry: false })
       if (!stats) continue // dangling symlink inside the layer
       if (stats.isDirectory()) {
         out.push({ rel, type: 'dir' })
@@ -269,6 +271,21 @@ async function fetchJson(url) {
   return { status: response.status, body: await response.json() }
 }
 
+async function stopChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  child.kill('SIGINT')
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      resolve()
+    }, 5_000)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
 async function startupCheck() {
   const pg = await startPostgres()
   try {
@@ -296,6 +313,16 @@ async function startupCheck() {
         NITRO_HOST: '127.0.0.1',
         APP_BASE_URL: 'http://127.0.0.1:' + port,
         DATABASE_URL: pg.url,
+        // Production boot refuses mock providers and missing secrets. These are
+        // throwaway values for the artifact check, never deployment settings.
+        SESSION_SECRET: 'image-check-session-secret-0123456789abcdef',
+        SMS_PROVIDER: 'kavenegar',
+        KAVENEGAR_API_KEY: 'image-check',
+        KAVENEGAR_SENDER: '1000',
+        MEDIA_DRIVER: 'minio',
+        MINIO_ENDPOINT: '127.0.0.1',
+        MINIO_ACCESS_KEY: 'image-check',
+        MINIO_SECRET_KEY: 'image-check',
       },
       stdio: 'ignore',
     })
@@ -323,8 +350,7 @@ async function startupCheck() {
         `status ${ready.status}`,
       )
     } finally {
-      child.kill('SIGINT')
-      await new Promise((resolve) => child.once('exit', resolve))
+      await stopChild(child)
     }
   } finally {
     await pg.stop()

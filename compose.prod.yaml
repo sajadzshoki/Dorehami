@@ -65,6 +65,16 @@ x-app: &app
   cap_drop:
     - ALL
   restart: unless-stopped
+  init: true
+  stop_grace_period: 30s
+  mem_limit: 512m
+  cpus: 1.0
+  pids_limit: 256
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '5'
 
 services:
   # One-shot migration step. Same image, same schema assets, same DSN.
@@ -77,6 +87,11 @@ services:
     <<: *app
     expose:
       - '3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/ready']
       interval: 15s
@@ -84,8 +99,78 @@ services:
       retries: 4
       start_period: 30s
 
-  # PostgreSQL is not overridden: the base `compose.yaml` already binds its
-  # published port to 127.0.0.1 only, keeps a named volume and a health check.
-  # (A YAML merge key cannot remove the base `ports` list portably, and YAML
-  # anchors would silently swallow the Compose `!reset` tag — so this overlay
-  # deliberately leaves the service alone rather than pretending to harden it.)
+  # Public edge. Only this service publishes host ports; the app, PostgreSQL and
+  # MinIO stay on the private Compose network (the two infrastructure ports are
+  # loopback-only in compose.yaml and are not reachable from the internet).
+  proxy:
+    image: nginx:1.28.0-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set}
+      APP_UPSTREAM: app:3000
+      NGINX_ENTRYPOINT_QUIET_LOGS: '1'
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deploy/nginx/dorehami.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/letsencrypt:/etc/letsencrypt:ro
+      - ./deploy/acme:/var/www/certbot:ro
+    read_only: true
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx
+      - /var/run
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/healthz | grep -qx ok']
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    stop_grace_period: 10s
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+    networks:
+      - internal
+
+  # Infrastructure stays as declared in compose.yaml: named volumes, health
+  # checks and loopback-only ports. These overrides only harden it further.
+  postgres:
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 256
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  minio:
+    environment:
+      # The S3 API stays private; the browser console is not needed in production.
+      MINIO_BROWSER: 'off'
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 256
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'

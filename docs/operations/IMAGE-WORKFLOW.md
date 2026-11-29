@@ -68,14 +68,14 @@ DOREHAMI_PG_BIN_DIR=… pnpm deploy:drill  # v1 → v2 → rollback, against a t
 ## 3. Digest pinning — required before first deployment
 
 `Dockerfile` pins exact **tags** (`node:24.22.3-alpine3.24`, `postgres:18.6-alpine`,
-`minio/minio:RELEASE.2025-10-15T17-29-55Z`, `caddy:2.11.7`). Tags are mutable, so
+`minio/minio:RELEASE.2025-10-15T17-29-55Z`, `nginx:1.28.0-alpine`). Tags are mutable, so
 before the first real deployment each must be replaced by its digest:
 
 ```bash
 docker buildx imagetools inspect node:24.22.3-alpine3.24
 docker buildx imagetools inspect postgres:18.6-alpine
 docker buildx imagetools inspect minio/minio:RELEASE.2025-10-15T17-29-55Z
-docker buildx imagetools inspect caddy:2.11.7
+docker buildx imagetools inspect nginx:1.28.0-alpine
 ```
 
 Record each digest in `DEPLOYMENT-AND-BACKUP-PLAN.md` and use `image: name@sha256:…`.
@@ -97,3 +97,51 @@ curl -fsS http://127.0.0.1:3000/api/health
 
 `--env-file` supplies `DATABASE_URL`, `APP_BASE_URL`, `NODE_ENV=production`; the
 container fails fast and names any missing variable.
+
+## 5. Release identity and digest tracking (Phase 9)
+
+A tag is a moving pointer; the deployable identity is the **manifest digest**.
+The release sequence is:
+
+```bash
+pnpm check
+pnpm image:build
+pnpm image:verify                     # artifact digest, own CMD, health/readiness
+IMAGE_OUT_DIR=artifacts/image-b pnpm image:build
+pnpm image:verify --compare artifacts/image-b
+pnpm release:manifest                 # digest + git commit + latest migration
+docker push "$REGISTRY/dorehami/app:$GIT_SHA"
+docker buildx imagetools inspect "$REGISTRY/dorehami/app:$GIT_SHA"
+```
+
+`artifacts/release-manifest.json` is generated, not committed. Archive it with the
+release record and copy the **registry** digest into `APP_IMAGE_DIGEST`; Compose
+refuses to start without one. `pnpm release:manifest --verify <file>` checks the
+digest shape, git commit and that the manifest's latest migration still matches the
+repository.
+
+On the Phase 9 host, a local OCI artifact was built twice from the same tree. Both
+productions produced `sha256:3ebc0de4f4ab896bf5bbb2988088ee807ef07e9e0080ab3c0c6c35b968ec30f1`
+and `image:verify` passed 15/15, including starting the image's own CMD against
+PostgreSQL 18.6 and serving `/api/health` and `/api/ready`. That digest is **not a
+release artifact**: the tree was dirty and no registry push happened. A real
+release must produce its own digest after the commit.
+
+`image:verify` has a process-level limitation: it starts the extracted layer with
+the image's Env/Cmd/User semantics but **not** in a kernel namespace. The Docker
+daemon check (`image-check.ts`) remains the only proof of a real container start and
+is still unexecuted (`--static-only` passes).
+
+### Rollback
+
+Rollback uses the previous manifest's digest and the same Compose file:
+
+```bash
+export PREVIOUS_DIGEST=sha256:…
+sed -i "s/^APP_IMAGE_DIGEST=.*/APP_IMAGE_DIGEST=$PREVIOUS_DIGEST/" .env.production
+docker compose --env-file .env.production -f compose.yaml -f compose.prod.yaml up -d --no-deps app proxy
+```
+
+Do not run migrations with the old image. `pnpm deploy:drill` executes the
+build → publish → deploy v1 → deploy v2 → rollback-to-v1 sequence at the artifact
+level (16/16) and verifies non-root execution and unchanged migration bookkeeping.

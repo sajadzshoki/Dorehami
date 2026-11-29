@@ -71,3 +71,39 @@ Run step 2 from the deployment scheduler at least daily, with the same
 idempotent. This repository does not run a scheduler itself, so an unscheduled
 deployment keeps accounts in `deletion_pending` — a recorded operational gap, not
 an implied guarantee.
+
+## Production environment file (Phase 9)
+
+`.env.production.example` is the complete, **placeholder-only** template for the
+Compose deployment. On the host:
+
+```bash
+install -m 0600 /dev/null /srv/dorehami/.env.production
+# fill from the secret store; never copy a filled file back into Git or an image
+docker compose --env-file .env.production -f compose.yaml -f compose.prod.yaml config
+```
+
+Additional production-only names:
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `DOMAIN` | TLS hostname and Nginx `server_name` / certificate path | DNS A/AAAA must point at the host; no scheme or path |
+| `APP_IMAGE_REPOSITORY` | Registry path before `/app` | e.g. `ghcr.io/org/dorehami` |
+| `APP_IMAGE_DIGEST` | `sha256:` digest from the registry | Compose interpolation fails if unset; never a tag |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL bootstrap | Password also appears URL-encoded in `DATABASE_URL` |
+| `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | MinIO server root | Secrets; not passed to the browser |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Credentials the app uses | For the MVP they may equal root; a scoped service account is preferred |
+| `DATABASE_URL` | In-Compose DSN, host `postgres` | Internal network only; not published publicly |
+| `APP_BASE_URL` | Canonical `https://${DOMAIN}` | Must match Nginx host and certificate |
+| `TRUST_PROXY_HEADERS` | `true` behind the bundled Nginx | Nginx overwrites `X-Forwarded-For` with `$remote_addr` |
+
+The Nginx service also receives `APP_UPSTREAM=app:3000`; it is fixed in
+`compose.prod.yaml`. The proxy itself has no application secrets.
+
+Secret handling rules for this phase: the env file is mode `0600`, owned by the
+deploy user, excluded by `.gitignore`, never copied into an image (`Dockerfile`
+copies only `.output`, production `node_modules`, migrations and two runner
+scripts), never logged, and never included in the release manifest. `SESSION_SECRET`
+rotation invalidates all sessions and pending OTPs; rotating the MinIO keys
+requires restarting the app and the MinIO-dependent checks. Kavenegar and VAPID
+rotation is documented in the runbook.

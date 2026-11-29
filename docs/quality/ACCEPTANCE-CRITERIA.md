@@ -326,3 +326,45 @@ measurement); 21 **blocked** (no axe/browser; static checks only); 22 **verified
 restore-from-backup drill was not re-run on this host — see operations notes);
 24 **verified**. AC-AUTH 1 (real Kavenegar delivery) remains unverified without
 provider credentials.
+
+## Phase 9 production deployment and release readiness (AC-P9)
+
+Status after Phase 9 (2026-10-14). The host had no Docker daemon, registry, public
+DNS, MinIO daemon or provider credentials. "Verified" means the command was run
+and its result recorded; "implemented, unverified" means the artifact exists and
+is statically checked but its runtime path was not executed; "blocked" means an
+external dependency was absent; "deferred" means intentionally out of scope.
+
+| # | Criterion | Status | Evidence / limitation |
+| --- | --- | --- | --- |
+| P9-1 | Production application image and digest tracking | **Verified for the artifact; container start blocked** | `pnpm image:build`; `image:verify` **15/15** (digests, non-root, no dev tooling/secrets, own CMD serving health/readiness against PG 18.6). Two builds from one tree produced the same `sha256:3ebc0de4…`. `release:manifest` binds digest/git/migration. No kernel-namespace container start; no registry push. |
+| P9-2 | Docker Compose production configuration | **Implemented and schema-valid; runtime blocked** | `compose.prod.yaml` parsed and validated against the Compose Specification (`compose-check --schema` **42/42**). No `docker compose config/up` (no daemon). |
+| P9-3 | PostgreSQL persistent storage and backup strategy | **Persistence definition verified; container recreation blocked; logical backup/restore verified** | Named `postgres-data` volume + health check; `db-backup.sh`/`db-restore.sh`; `backup:drill` **8/8** on PG 18.6 (marker, 33 tables, 6 migrations; tampered dump rejected); server-restart persistence observed. Named-volume persistence across container recreation not executed. |
+| P9-4 | MinIO persistent storage and private bucket configuration | **Implemented, unverified** | Named `minio-data` volume; console disabled (`MINIO_BROWSER=off`); app creates bucket without an anonymous policy; `scripts/minio-check.mjs` asserts it. No MinIO daemon, so live bucket/policy not checked. |
+| P9-5 | Nginx reverse-proxy compatibility | **Implemented and statically verified; runtime blocked** | `deploy/nginx/dorehami.conf.template`; `proxy:check` **27/27**; only 80/443 published, TLS 1.2/1.3, HSTS, ACME webroot, unknown-host reject, XFF overwrite, no query strings in logs. No `nginx -t`/live handshake. |
+| P9-6 | Environment variables and secret configuration | **Verified** | `.env.production.example` placeholders only; production config gate rejects mock/memory; `scan:secrets` clean; filled env file and image-layer scan not run. |
+| P9-7 | Health and readiness checks | **Verified** | Production-mode build answered `/api/health` and `/api/ready` 200 with PG 18.6; image CMD did the same; Compose gates app on readiness. |
+| P9-8 | Controlled database migration procedure | **Verified** | Fresh DB applied 6 migrations; second run `6 → 6`; `deploy:drill` migration bookkeeping unchanged; Phase 8 failure drill remains green. |
+| P9-9 | Backup and restore automation/documentation | **Verified locally** | Scripts + `BACKUP-AND-RESTORE.md`; actual dump/restore; checksum tamper rejection; off-host destination, encryption key custody and MinIO replication are documented but not executed. |
+| P9-10 | Rollback to a previously known-good image digest | **Verified at artifact level; Compose/registry blocked** | `deploy:drill` **16/16** v1→v2→v1, health/readiness, non-root, unchanged migrations. No real registry pull/Compose rollback. |
+| P9-11 | Structured logging and basic monitoring | **Implemented; live monitoring unverified** | Pino JSON + redaction; bounded Docker logs; Nginx JSON; alert set documented. No monitoring provider, log shipper or alert was configured/tested. |
+| P9-12 | Resource limits, restart policies, service dependencies | **Implemented and schema-valid; runtime blocked** | App/proxy/postgres/minio have `mem_limit`, `cpus`, `pids_limit`, JSON log limits; app waits for postgres+minio; proxy waits for app. No daemon to observe enforcement. |
+| P9-13 | Production domain and HTTPS configuration documentation | **Implemented, unverified** | `PRODUCTION-RUNBOOK.md` DNS/firewall/certbot/ACME/reload procedure; certificate and handshake not executed (no domain/host). |
+| P9-14 | Release checklist and troubleshooting guide | **Implemented** | `RELEASE-CHECKLIST.md`, `TROUBLESHOOTING.md`. |
+| P9-15 | Disaster recovery procedure | **Implemented** | `DISASTER-RECOVERY.md` scenarios and recovery order; only the database-restore portion has executed evidence. |
+| P9-16 | CI workflow and release validation | **Release validation verified locally; CI blocked** | `pnpm check`, `test:integration`, `backup:drill`, `image:*`, `deploy:drill`, `proxy:check`, `compose-check`, `smoke:check` pass locally. Workflow remains uncommitted because the token cannot write `.github/workflows/`. |
+| P9-17 | Fresh deployment using the documented process | **Blocked** | No Docker daemon/registry/public host. The runbook is explicit; `deploy:drill` is the closest executed equivalent. |
+| P9-18 | Application startup and readiness | **Verified for the process/image; not for Compose** | Image CMD and production build both 200 on health/readiness against PG 18.6; Compose startup not executed. |
+| P9-19 | Database migration behavior | **Verified** | Apply from empty, idempotent re-run, migration failure drill (Phase 8), deploy/rollback bookkeeping. |
+| P9-20 | Persistent data across container recreation | **Blocked** | Named volumes are declared but no container runtime. PostgreSQL data survived a server restart (not the same test). |
+| P9-21 | Backup and actual restore | **Verified locally** | `backup:drill` **8/8**; real PG 18.6 dump/restore; not a production destination or host. |
+| P9-22 | Image digest tracking | **Verified** | Reproducible OCI digest, manifest, Compose digest interpolation, `deploy:drill` digest addressing. Registry digest not produced. |
+| P9-23 | Rollback procedure | **Verified at artifact level** | See P9-10. No real Compose/registry rollback; schema rollback remains backup-based, not down-migrations. |
+| P9-24 | HTTPS/reverse-proxy configuration | **Static only** | See P9-5/P9-13; no TLS handshake or `nginx -t`. |
+| P9-25 | Secret hygiene | **Verified for repository/artifact** | `scan:secrets`/`scan:artifacts` clean; image scan found no credentials; `.env.production` is host-only. Filled env and Docker layer scan not executed. |
+| P9-26 | All release-blocking acceptance criteria | **FAILED — release blocked** | One High dependency advisory (F8), no real container/Compose/TLS/MinIO execution, no real provider delivery, no browser accessibility/performance proof. |
+
+**Phase 9 outcome:** implementation is complete for this host; deployment
+execution is **not** complete. The project must not be described as
+production-ready until P9-17, P9-20, P9-24 and the live MinIO/provider checks pass
+on an authorized host, and the dependency blocker is resolved or formally accepted.

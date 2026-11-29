@@ -12,7 +12,7 @@ flowchart LR
     B[Browser / installed PWA]
   end
   subgraph VPS["VPS — Docker Compose"]
-    RP[Reverse proxy + HTTPS<br/>official image, e.g. Caddy/Traefik — Phase 1 choice]
+    RP[Reverse proxy + HTTPS<br/>Nginx 1.28 (bundled template)]
     APP[Nuxt 4 app<br/>Vue 3 SSR + Nitro API]
     PG[(PostgreSQL<br/>data + MVP search)]
     MINIO[(MinIO<br/>media objects)]

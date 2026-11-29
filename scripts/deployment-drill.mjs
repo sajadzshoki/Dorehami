@@ -20,7 +20,7 @@
  * persistence across container recreation. Those remain blocked (AC-P1 10–11).
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 
@@ -29,6 +29,7 @@ const WORK = join(ROOT, 'artifacts/drill')
 const REGISTRY = join(WORK, 'registry')
 const REPO = 'dorehami/app'
 const PG_BIN = process.env.DOREHAMI_PG_BIN_DIR
+const MIGRATION_COUNT = readdirSync(join(ROOT, 'db/migrations')).filter((name) => /^\d{4}_.*\.sql$/.test(name)).length
 
 const results = []
 function record(name, ok, detail) {
@@ -62,7 +63,7 @@ function build(release) {
       IMAGE_OUT_DIR: out,
       IMAGE_TAG: `dorehami-app:${release}`,
       IMAGE_RELEASE: release,
-      IMAGE_STAGE_DEPS: 'true',
+      IMAGE_STAGE_DEPS: 'false',
     },
   })
   const report = JSON.parse(readFileSync(join(out, 'build-report.json'), 'utf8'))
@@ -147,8 +148,18 @@ async function startPostgres() {
   return {
     url: `postgres://dorehami:drill-password@127.0.0.1:${port}/dorehami`,
     async stop() {
+      if (child.exitCode !== null || child.signalCode !== null) return
       child.kill('SIGINT')
-      await new Promise((resolve) => child.once('exit', resolve))
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          resolve()
+        }, 5_000)
+        child.once('exit', () => {
+          clearTimeout(timer)
+          resolve()
+        })
+      })
     },
     async query(sql) {
       const { default: pg } = await import('pg')
@@ -186,6 +197,16 @@ async function runRelease(digest, databaseUrl) {
       NITRO_PORT: String(port),
       APP_BASE_URL: `http://127.0.0.1:${port}`,
       DATABASE_URL: databaseUrl,
+      // Production boot refuses mock providers and missing secrets. These are
+      // disposable drill values; they are never deployment settings.
+      SESSION_SECRET: 'drill-session-secret-0123456789abcdef',
+      SMS_PROVIDER: 'kavenegar',
+      KAVENEGAR_API_KEY: 'drill-key',
+      KAVENEGAR_SENDER: '1000',
+      MEDIA_DRIVER: 'minio',
+      MINIO_ENDPOINT: '127.0.0.1',
+      MINIO_ACCESS_KEY: 'drill-key',
+      MINIO_SECRET_KEY: 'drill-secret',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -212,8 +233,18 @@ async function runRelease(digest, databaseUrl) {
     probe,
     logs,
     async stop() {
+      if (child.exitCode !== null || child.signalCode !== null) return
       child.kill('SIGINT')
-      await new Promise((resolve) => child.once('exit', resolve))
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          resolve()
+        }, 5_000)
+        child.once('exit', () => {
+          clearTimeout(timer)
+          resolve()
+        })
+      })
     },
     /** Run the release's own one-shot migration step (the compose `migrate` service). */
     migrate() {
@@ -265,8 +296,12 @@ try {
   // --- deploy v2
   const r2 = await runRelease(v2.digest, pg.url)
   try {
-    const migration = r2.migrate()
-    record('v2 reuse of the migration step is idempotent', migration.includes('"appliedNow":1'), migration.trim())
+    const migration = JSON.parse(r2.migrate())
+    record(
+      'v2 reuse of the migration step is idempotent',
+      migration.appliedBefore === MIGRATION_COUNT && migration.appliedNow === MIGRATION_COUNT,
+      `${migration.appliedBefore} → ${migration.appliedNow} of ${MIGRATION_COUNT}`,
+    )
     setCurrent(v2.digest, 'v2')
     gate('deploy v2', await r2.probe('/api/health'), await r2.probe('/api/ready'))
     record(
@@ -299,8 +334,8 @@ try {
   const migrations = await pg.query('select count(*)::int as count from drizzle.__drizzle_migrations')
   record(
     'migration bookkeeping is unchanged by deploy/rollback',
-    migrations[0]?.count === 1,
-    `recorded=${migrations[0]?.count}`,
+    migrations[0]?.count === MIGRATION_COUNT,
+    `recorded=${migrations[0]?.count} expected=${MIGRATION_COUNT}`,
   )
   const baseline = await pg.query("select value from app_meta where key = 'schema_baseline'")
   record(

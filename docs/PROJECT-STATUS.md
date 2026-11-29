@@ -1,13 +1,21 @@
 # Project Status — Dorehami
 
 ## Current status
+**Phase 9 (production deployment and release readiness) — implemented and
+partially verified; the project is NOT production-ready.** See §0.7. A production
+Nginx edge, digest-pinned Compose topology, backup/restore automation, release
+manifest and rollback drill now exist. The Phase 9 host had no Docker daemon,
+registry, public DNS, MinIO daemon or provider credentials, so a real fresh
+deployment, live HTTPS/MinIO checks, container-volume recreation and real SMS/push
+delivery remain **blocked**, not inferred. The Phase 8 High dependency advisory is
+still a release blocker.
+
 **Phase 8 (security, quality and MVP acceptance) — audit complete; one High
-dependency advisory remains a release blocker; see §0.6.** The Phase 7 organizer
-and admin workspaces remain in place. Phase 8 fixed account enumeration, CSRF,
-response hardening (CSP with per-response nonce), session-idle and admin-idle
-enforcement, account-deletion side effects, push-endpoint SSRF, plain-HTTP join
-links, JSON-LD escaping and stale shared-context messaging, and added the
-`/robots.txt` + `/sitemap.xml` crawler contract.
+dependency advisory remains a release blocker; see §0.6.** Phase 8 fixed account
+enumeration, CSRF, response hardening (CSP with per-response nonce), session-idle
+and admin-idle enforcement, account-deletion side effects, push-endpoint SSRF,
+plain-HTTP join links, JSON-LD escaping and stale shared-context messaging, and
+added the `/robots.txt` + `/sitemap.xml` crawler contract.
 
 Phase 6 remains in place (notification centre, per-type push preferences, push
 outbox, installable PWA, offline fallback and ICS reminder).
@@ -227,7 +235,7 @@ R-1 Recurrence regeneration/DST semantics (mitigations now specified: ADR-0007 +
 | **E-1** Image workflow | **Option C adopted**; artifact-level criteria **verified**, container-start criteria **blocked** | Four-stage `Dockerfile`; `pnpm image:check` (static) passes. Follow-up: `pnpm image:build` + `pnpm image:verify` reproduce the runtime image without a daemon — **two builds byte-identical** (`sha256:749f1494…c69c82`), 15/15 checks (digests, non-root `10001:10001`, no dev tooling, secret scan, migrations from the layer, `/api/health` + `/api/ready` 200). `pnpm compose:check` 28/28 (incl. official Compose schema). `pnpm deploy:drill` 16/16 (deploy → migrate → gate → rollback by digest) | `docker build`/`docker run`/`docker compose up` and a registry digest remain **blocked**: no daemon, no capabilities (`unshare -Ur` → `CapEff=0`), no reachable registry. No registry digest is claimed |
 | **E-2** Version pinning | **Passed** | Re-checked registry on bootstrap day; `pnpm install --frozen-lockfile` from clean, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` all pass. `eslint@10.16.0` was rejected by pnpm 12's minimum-release-age policy → pinned 10.15.0 with the reason recorded | Runtime is Node 22.22.3 on this host; production/CI pin 24.22.3 (ADR-0001) |
 | **E-3** PostgreSQL line & driver | **Passed — PG 18.6 + `pg`**, 17.11 also verified | Scratch clusters on both majors: migrate from empty, `db:status` in sync, `pg_dump`/`pg_restore` round-trip preserving `__drizzle_migrations` and `app_meta` | Official Docker `postgres` image not exercised (Docker Hub unreachable here) |
-| **E-4** Migration failure drill | **Passed** | `tests/integration/migrations.test.ts`: induced failure → exit 1, full rollback, no bookkeeping row, prior schema readable, fixed retry applies once, re-run is a no-op | Backup-restore branch of the recovery doc remains Phase 9 work |
+| **E-4** Migration failure drill | **Passed** | `tests/integration/migrations.test.ts`: induced failure → exit 1, full rollback, no bookkeeping row, prior schema readable, fixed retry applies once, re-run is a no-op | Backup/restore branch verified in Phase 9 (`pnpm backup:drill` 8/8) |
 
 ## 6. Phase 1 exit report & Phase 2 gate
 
@@ -535,3 +543,72 @@ ledger and release blockers are in
   (D-06). No legal/privacy-compliance claim is made.
 - No live MinIO bucket-policy test, no image-layer secret scan, no real Kavenegar
   delivery and no real push service call.
+
+
+## 0.7 Phase 9 — production deployment and release readiness (implemented, not deployed)
+
+Phase 9 did not add product features. It turned the deployment design into
+reviewable artifacts and executed every check that did not require a container
+daemon, registry, public DNS or MinIO.
+
+**As built**
+
+- **Edge:** `deploy/nginx/dorehami.conf.template` (Nginx 1.28.0 pinned) terminates
+  TLS 1.2/1.3, redirects HTTP, serves the ACME webroot, rejects unknown hosts,
+  overwrites `X-Forwarded-For` with `$remote_addr`, caps uploads at 6 MiB, keeps
+  CSP owned by the app and logs JSON without query strings. `compose.prod.yaml`
+  publishes only 80/443; the proxy is read-only with only `NET_BIND_SERVICE`.
+- **Topology:** app image pinned by digest, one-shot migrate with the same image,
+  app read-only/non-root, waits for PostgreSQL **and** MinIO health, proxy waits
+  for app readiness, MinIO console off, resource and log limits on every
+  long-running service.
+- **Release identity:** `scripts/release-manifest.mjs` binds image digest, git
+  commit, latest migration and dirty state; `scripts/image-verify.mjs` verifies the
+  OCI digests, non-root user, no dev tooling/credentials, and executes the image's
+  own CMD against a real PostgreSQL.
+- **Backup/restore:** `scripts/db-backup.sh` (custom dump, read-back check,
+  SHA-256, optional age, retention) and `scripts/db-restore.sh` (byte checksum,
+  explicit confirmation, single transaction). `pnpm backup:drill` reproduces the
+  whole cycle.
+- **Operations:** production runbook, release checklist, backup/restore,
+  disaster recovery, troubleshooting and monitoring/logging documents; HTTPS,
+  firewall and secret-handling procedures.
+
+**Verification actually executed (2026-10-14)**
+
+| Gate | Result |
+|---|---|
+| `pnpm test:unit` | **156 / 156**, 22 files |
+| `pnpm test:integration` | **108 / 108**, 11 files |
+| `pnpm build` | pass; client 1.21 MB / 491.12 kB gzip |
+| `pnpm image:build` + `image:verify` | **15/15**; image CMD served `/api/health` and `/api/ready` against PG 18.6 |
+| Reproducible image | two builds → same `sha256:3ebc0de4…` digest |
+| `pnpm deploy:drill` | **16/16**; v1→v2→rollback to v1 digest, non-root, migrations unchanged |
+| `pnpm backup:drill` | **8/8**; actual dump/restore, marker + 33 tables + 6 migrations; tampered dump rejected |
+| `pnpm smoke:check` (production-mode build + PG 18.6) | **18/18** |
+| `pnpm proxy:check` | **27/27** |
+| `compose-check --schema` | **42/42** (Compose Specification schema) |
+| `scan:secrets` / `scan:artifacts` | clean |
+| `image:check --static-only` | pass |
+| `pnpm audit --prod` | **6 advisories (1 high, 5 moderate) — release blocker** |
+
+**Not verified / blocked**
+
+- Fresh Compose deployment, `docker compose config/up`, registry pull, kernel
+  namespace container start and named-volume persistence across container
+  recreation: no Docker daemon.
+- Live TLS handshake, Nginx `nginx -t`, HTTP→HTTPS and certificate renewal: no
+  nginx/daemon or public DNS.
+- Live MinIO bucket existence/privacy and media backup/replication: no MinIO
+  daemon.
+- Real off-host backup destination, age key custody, restore into a production
+  host, RPO/RTO measurement.
+- Real Kavenegar delivery, real push delivery, browser/PWA/Lighthouse/axe.
+- CI workflow execution: the session token still cannot commit under
+  `.github/workflows/`; the workflow text is in `CI-WORKFLOW.md`.
+
+**Release blockers (not waived):** the minio dependency advisory; no real
+container/Compose/TLS/MinIO execution; no real provider delivery; no
+browser-based accessibility/performance. The project is therefore **not claimed
+production-ready**. `artifacts/release-manifest.json` and the local image digest
+are verification artifacts from a dirty tree, not a release.

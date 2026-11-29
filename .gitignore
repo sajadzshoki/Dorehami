@@ -13,6 +13,7 @@ coverage/
 .env.*
 !.env.example
 !.env.compose.example
+!.env.production.example
 *.pem
 *.key
 
@@ -28,3 +29,10 @@ coverage/
 
 # generated image artifacts (never committed)
 artifacts/
+
+# production TLS material and database/media backups
+deploy/letsencrypt/*
+!deploy/letsencrypt/.gitkeep
+deploy/acme/*
+!deploy/acme/.gitkeep
+backups/

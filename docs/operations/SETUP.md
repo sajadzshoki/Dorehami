@@ -126,3 +126,15 @@ is a thin wrapper over commands that pass.
 
 **Until then, AC-P1 7, 10 and 11 remain blocked by external resources** — no
 image has been built in this project's history.
+
+## Production host setup
+
+This document covers local development. For a production host, follow
+[`PRODUCTION-RUNBOOK.md`](PRODUCTION-RUNBOOK.md): DNS, firewall (only 80/443),
+Docker Engine + Compose, `/srv/dorehami`, `.env.production` (0600, from the secret
+store), `APP_IMAGE_DIGEST`, the one-shot `migrate`, then `up -d`. The complete
+release gate is [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md), and recovery is
+[`DISASTER-RECOVERY.md`](DISASTER-RECOVERY.md).
+
+Do not copy the development `.env` to a server. The production configuration gate
+rejects mock SMS and in-memory media explicitly.
