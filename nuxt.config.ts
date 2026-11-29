@@ -38,8 +38,8 @@ export default defineNuxtConfig({
   // Every public page lives under /fa/… or /en/… (I18N-AND-DATE §1). The default
   // locale is Persian; a bare URL is redirected with prefix strategy.
   i18n: {
-    // `prefix`: a bare URL is negotiated and redirected, so a shared link always
-    // carries its language (I18N-AND-DATE §1, SEO §2).
+    // `prefix`: a bare URL redirects to `fa`, so a shared link always carries its
+    // language (I18N-AND-DATE §1, SEO §2).
     strategy: 'prefix',
     defaultLocale: 'fa',
     locales: [
@@ -60,13 +60,10 @@ export default defineNuxtConfig({
     ],
     langDir: 'locales',
     baseUrl: process.env.NUXT_PUBLIC_BRAND_SITE_URL || brand.siteUrl,
-    detectBrowserLanguage: {
-      // A visitor's first visit is negotiated, then their explicit choice wins.
-      useCookie: true,
-      cookieKey: 'dorehami_locale',
-      redirectOn: 'root',
-      fallbackLocale: 'fa',
-    },
+    // Persian is the product default, not a suggestion: a bare URL always
+    // redirects to /fa. English remains available at /en and through the switcher;
+    // the browser's Accept-Language header must not override this.
+    detectBrowserLanguage: false,
     // Switching language keeps the same page via `switchLocalePath`.
   },
 

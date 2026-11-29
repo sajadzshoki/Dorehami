@@ -5,6 +5,7 @@
 // become a member in the same visit. It talks to the Phase 3 OTP endpoints and
 // never receives a token — the session is an httpOnly cookie.
 const { t, locale } = useI18n()
+const { isRtl } = useDirection()
 const localePath = useLocalePath()
 const route = useRoute()
 const { authenticated, user, reload, signOut } = useSession()
@@ -151,7 +152,7 @@ async function signOutHere() {
 
           <UiAppAlert v-if="error" tone="danger" :title="t('auth.errorTitle')">{{ error }}</UiAppAlert>
 
-          <UiAppButton type="submit" block :loading="busy" icon="arrow-right">
+          <UiAppButton type="submit" block :loading="busy" :icon-end="isRtl ? 'arrow-left' : 'arrow-right'">
             {{ step === 'phone' ? t('auth.sendCode') : t('auth.verify') }}
           </UiAppButton>
 

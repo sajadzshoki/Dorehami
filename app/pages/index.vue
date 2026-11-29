@@ -483,9 +483,11 @@ const leadRelative = computed(() =>
         </div>
         <div class="relative min-h-[16rem] min-w-0">
           <UiAppImage
-            name="writing"
+            name="bookclub"
             crop="card"
-            :alt="ja ? 'کارگاهی کوچک با چند نفر که یادداشت برمی‌دارند' : 'A small workshop with people taking notes'"
+            :alt="
+              ja ? 'گروهی کوچک که دور هم نشسته‌اند و کتاب می‌خوانند' : 'A small group sitting together reading a book'
+            "
             rounded="none"
             zoom
             sizes="(max-width: 1024px) 92vw, 560px"

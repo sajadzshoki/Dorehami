@@ -319,6 +319,10 @@
      ratio; these only handle fitting, rounding and hover behaviour. */
   .media {
     position: relative;
+    /* A frame with an explicit block size must still fill its column. Without
+       this, `aspect-ratio` resolves the auto inline size from the height and a
+       wide hero can shrink to a narrow strip beside its own background. */
+    inline-size: 100%;
     overflow: hidden;
     background-color: var(--surface-sunken);
     isolation: isolate;

@@ -4,8 +4,8 @@ Status: Phase 0 policy. Libraries named are **Provisional pending Phase 1 versio
 
 ## 1. Languages & routing
 
-- Locales: `fa` (Persian, RTL) and `en` (English, LTR). Default locale: `fa` (Provisional, A-2 — validate D-09).
-- **Shareable, language-aware routes:** every public page lives under `/fa/…` or `/en/…`; switching language navigates to the equivalent localized URL (redirect map for slugs, SEO §2). Non-prefixed URLs redirect to the negotiated default locale (cookie → Accept-Language → `fa`).
+- Locales: `fa` (Persian, RTL) and `en` (English, LTR). Default locale: `fa`; a bare URL always opens Persian, and English is reached explicitly.
+- **Shareable, language-aware routes:** every public page lives under `/fa/…` or `/en/…`; switching language navigates to the equivalent localized URL (redirect map for slugs, SEO §2). Non-prefixed URLs always redirect to the product default, `fa`; `en` is explicit.
 - `<html lang dir>` set per locale on the server (no client-side flip flash); layouts use logical CSS properties (Tailwind `ms-/me-/ps-/pe-/start-/end-`) — layouts must never assume LTR.
 - Copy is authored natively per language (BRAND §3). Authored content (event descriptions etc.) is stored in the author's language and shown as-is in both locales — no machine translation in MVP (D-08). UI chrome is fully translated; untranslated content is not hidden.
 
@@ -32,8 +32,8 @@ D-09 default language/launch market · D-12 Persian typeface selection (Phase 2)
 ## 6. Phase 2 outcome (implemented and verified)
 
 - **Routing:** `@nuxtjs/i18n` 10.7.0 with `strategy: 'prefix'`; `/fa/…` and
-  `/en/…` always carry their language, a bare URL 302s to the negotiated locale
-  (cookie `dorehami_locale` → `Accept-Language` → `fa`). The language switcher is
+  `/en/…` always carry their language, a bare URL 302s to `fa` (the
+  product default, independent of `Accept-Language`). The language switcher is
   a pair of real links (`hreflang`) to the equivalent page, verified for all
   nine routes by `pnpm ui:check`.
 - **Direction:** `<html lang="fa-IR" dir="rtl">` / `lang="en-US" dir="ltr"` is

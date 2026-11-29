@@ -287,19 +287,32 @@ function dateLabel(value: string): string {
 
 <template>
   <div v-if="community" class="pb-10">
-    <section class="relative h-40 bg-brand-soft sm:h-56">
+    <section
+      class="relative overflow-hidden bg-brand-soft"
+      :class="coverUrl ? 'h-40 sm:h-56' : 'h-28 sm:h-40'"
+      :style="{
+        backgroundImage: coverUrl
+          ? undefined
+          : 'linear-gradient(135deg, var(--surface-accent-soft), var(--surface-warm))',
+      }"
+    >
       <img v-if="coverUrl" :src="coverUrl" :alt="community.name" class="size-full object-cover" />
-      <span
-        v-else
-        class="grid size-full place-items-center text-5xl font-black text-brand-strong/60"
-        aria-hidden="true"
-      >
-        {{ community.name.trim().charAt(0) }}
-      </span>
+      <template v-else>
+        <span
+          class="pointer-events-none absolute inset-y-0 start-0 grid w-40 place-items-center text-[7rem] font-black leading-none text-brand-strong/15 sm:w-56 sm:text-[9rem]"
+          aria-hidden="true"
+        >
+          {{ community.name.trim().charAt(0) }}
+        </span>
+        <span
+          class="pointer-events-none absolute -bottom-12 end-8 size-36 rounded-pill border-[1.25rem] border-brand/10 sm:size-48"
+          aria-hidden="true"
+        />
+      </template>
     </section>
 
     <div class="page-container">
-      <div class="-mt-10 flex flex-wrap items-end justify-between gap-4">
+      <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span
@@ -356,9 +369,11 @@ function dateLabel(value: string): string {
       <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_19rem] lg:items-start">
         <div class="flex flex-col gap-8">
           <section aria-labelledby="community-events">
-            <div class="mb-4 flex items-end justify-between gap-3">
+            <div class="mb-4 flex items-baseline gap-2">
               <h2 id="community-events" class="text-2xl font-extrabold text-ink">{{ t('community.upcoming') }}</h2>
-              <span class="text-sm text-muted">{{ formatNumber(events.length, locale as 'fa' | 'en') }}</span>
+              <span class="text-xs font-semibold text-subtle">
+                {{ formatNumber(events.length, locale as 'fa' | 'en') }} {{ t('community.stats.events') }}
+              </span>
             </div>
             <div v-if="events.length" class="flex flex-col gap-3">
               <UiAppEventCard v-for="event in events" :key="event.id" :event="event" variant="wide" />

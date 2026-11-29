@@ -355,7 +355,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
             :event="event"
             variant="portrait"
             :eager="index === 0"
-            :class="index === 0 ? 'sm:col-span-2 xl:col-span-1 xl:row-span-2' : ''"
+            :class="index === 0 ? 'sm:col-span-2 xl:col-span-1' : ''"
           />
         </div>
 

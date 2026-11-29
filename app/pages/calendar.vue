@@ -159,9 +159,13 @@ const selectedLabel = computed(() => {
 
     <div class="page-container mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
       <!-- ---------------------------------------------------------- grid -->
-      <section class="min-w-0 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70 sm:p-5" :aria-label="t('calendar.title')">
+      <section
+        class="min-w-0 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70 sm:p-5"
+        :aria-label="t('calendar.title')"
+      >
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1">
+            <p class="me-2 text-lg font-extrabold text-ink" aria-live="polite">{{ monthLabel }}</p>
             <button
               type="button"
               class="grid size-10 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
@@ -178,7 +182,6 @@ const selectedLabel = computed(() => {
             >
               <UiAppIcon :name="isRtl ? 'chevron-left' : 'chevron-right'" :size="19" />
             </button>
-            <p class="ms-2 text-lg font-extrabold text-ink" aria-live="polite">{{ monthLabel }}</p>
           </div>
           <button
             type="button"
@@ -237,7 +240,10 @@ const selectedLabel = computed(() => {
                     <span v-else class="h-1.5 opacity-0" aria-hidden="true" />
                   </button>
                 </template>
-                <div v-else class="flex h-12 items-center justify-center text-xs text-subtle/40 sm:h-[4.5rem] sm:text-sm">
+                <div
+                  v-else
+                  class="flex h-12 items-center justify-center text-xs text-subtle/40 sm:h-[4.5rem] sm:text-sm"
+                >
                   {{ formatNumber(cell.day, activeLocale) }}
                 </div>
               </td>

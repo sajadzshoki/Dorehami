@@ -1,12 +1,12 @@
 # ADR-0012: Internationalization with localized, shareable URLs
 
-- **Status:** Proposed (default locale Provisional pending D-09)
+- **Status:** Accepted (Persian is the product default; English is explicit)
 
 ## Context / problem
 fa (RTL) and en (LTR) are first-class; links must be shareable and indexable per language without duplicate-content penalties.
 
 ## Options considered
-1. **Locale-prefixed paths** `/fa/…`, `/en/…`, per-locale canonical + hreflang, cookie/Accept-Language negotiation only at the unprefixed entry.
+1. **Locale-prefixed paths** `/fa/…`, `/en/…`, per-locale canonical + hreflang, the unprefixed entry always redirects to Persian (`fa`).
 2. Query/cookie-only locale — unshareable, SEO-hostile; rejected.
 3. Separate domains/subdomains per locale — ops/DNS overhead, split signals; rejected for MVP.
 

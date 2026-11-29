@@ -100,10 +100,12 @@ all were executed on the production build from this commit.
 3. **Persian RTL + English LTR** — **Verified & passing.** Both shells render
    `dir="rtl"`/`dir="ltr"` in the **server HTML** (no flip flash); layouts use
    logical properties only; calendar arrows and tab arrow-key direction flip with
-   the locale. `pnpm ui:check`: 18 page-render assertions across the 9 routes ×
-   2 locales.
+   the locale. `pnpm rtl:check` audits every Vue component for physical
+   `ml-/mr-/left-/right-` utilities, unpaired horizontal translates and static
+   directional icons; `pnpm ui:check` scans the rendered Persian HTML for the same
+   classes (40 page-render assertions across 20 routes × 2 locales).
 4. **Locale-prefixed routes + switching** — **Verified & passing.** Every route
-   exists under `/fa` and `/en`; `/` 302s to the negotiated locale; each page
+   exists under `/fa` and `/en`; `/` 302s to Persian (the product default); each page
    carries `hreflang` alternates; the switcher is real links to the equivalent
    page (`pnpm ui:check`, 20 checks).
 5. **Light + dark from the same tokens** — **Verified & passing.** Light is the
@@ -152,7 +154,7 @@ proven; nothing here is marked passing on visual impression alone.
 | --- | --- | --- | --- |
 | RD-1 | Brand primary is exactly `#ff3030`, with a full accessible system (primary/hover, accents, status, surfaces, borders, text, light + dark) | **Verified & passing** | `--brand: #ff3030` in `tokens.css`; `pnpm tokens:check` asserts the value, that the interactive fill is a different, AA-safe step, and that **21 pairs per theme** meet WCAG 2.2 AA. `ui:check` finds `#ff3030` in the shipped CSS. |
 | RD-2 | Light-first theme; dark derived from the same hues | **Verified & passing** | `colorMode.preference: 'light'`; both themes are token-only overrides; contrast is machine-checked in both; the design guide renders the live values. |
-| RD-3 | Persian-first: `/fa` default, no English placeholder copy, native Persian rewrite, no LTR leftovers | **Verified & passing** | Bare URL 302s to `/fa`; `tokens:check` enforces key/placeholder parity and rejects Persian values that merely copy English; `ui:check` scans 12 Persian routes for untranslated interface strings and asserts `dir="rtl"` server-side; all layout uses logical properties (grep-clean for `ml-`/`pr-`/`left-`/`right-`). |
+| RD-3 | Persian-first: `/fa` default, no English placeholder copy, native Persian rewrite, no LTR leftovers | **Verified & passing** | Bare URL 302s to `/fa` for every browser; `tokens:check` enforces key/placeholder parity and rejects Persian values that merely copy English; `ui:check` scans 12 Persian routes for untranslated interface strings and asserts `dir="rtl"` server-side; `rtl:check` audits every Vue component for physical utilities and unpaired directional icons, and `ui:check` checks the rendered Persian classes. |
 | RD-4 | Persian dates, digits and calendar interactions are native | **Verified & passing** | Jalali month grid, Persian digits in `<time>`, Saturday week start in `fa` and Sunday in `en`, `Asia/Tehran` display zone; 36 unit tests cover the calendar maths; `ui:check` asserts the fa/en digit difference. |
 | RD-5 | Event discovery with photography, varied aspect ratios, category markers, editorial sections, date treatments | **Verified & passing** | `UiAppEventCard` (portrait/wide/compact), `UiAppDateBadge` (4 tones), `UiAppCategoryChip`, `UiAppRail`, editorial panels; `ui:check` asserts a mixed-composition homepage and 10 server-rendered discovery cards. |
 | RD-6 | Local, replaceable image asset system; no repetition, no random stock | **Verified & passing** | `scripts/media-build.mjs` → 61 WebP variants + typed manifest; `UiAppImage` emits `srcset`; `ui:check` asserts every image on every page is responsive and that **no page repeats a media source**. |

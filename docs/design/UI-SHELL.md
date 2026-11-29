@@ -18,7 +18,7 @@ the sample set with real data is a composable swap, not a rewrite.
 ## 1. Routes
 
 Every page exists in both locales (`/fa/…`, `/en/…`); a bare URL redirects to the
-negotiated locale (`fa` by default, cookie first, then `Accept-Language`).
+product default (`fa`; `en` is explicit).
 
 | Route | Composition | Shell |
 | --- | --- | --- |

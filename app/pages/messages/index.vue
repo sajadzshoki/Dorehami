@@ -80,9 +80,14 @@ async function startFirst() {
       <UiAppButton class="mt-4" :to="localePath('/login')">{{ t('auth.loginCta') }}</UiAppButton>
     </div>
 
+    <div v-else-if="list.length === 0" class="mt-6">
+      <UiAppEmptyState icon="communities" :title="t('messages.empty')" :body="t('messages.emptyBody')">
+        <UiAppButton variant="secondary" @click="startFirst">{{ t('communities.title') }}</UiAppButton>
+      </UiAppEmptyState>
+    </div>
+
     <div v-else class="mt-6 grid gap-4 lg:grid-cols-[20rem_1fr]">
       <aside class="rounded-xl bg-raised p-2 ring-1 ring-subtle-line">
-        <p v-if="list.length === 0" class="p-4 text-sm text-muted">{{ t('messages.empty') }}</p>
         <NuxtLink
           v-for="conversation in list"
           :key="conversation.id"
@@ -94,9 +99,11 @@ async function startFirst() {
             <span class="truncate text-sm font-bold text-ink">{{
               conversation.other.displayName || t('community.deletedUser')
             }}</span>
-            <span v-if="conversation.unreadCount" class="rounded-pill bg-brand px-1.5 text-2xs font-bold text-brand-on">{{
-              conversation.unreadCount
-            }}</span>
+            <span
+              v-if="conversation.unreadCount"
+              class="rounded-pill bg-brand px-1.5 text-2xs font-bold text-brand-on"
+              >{{ conversation.unreadCount }}</span
+            >
           </div>
           <p class="mt-1 line-clamp-1 text-2xs text-muted">
             {{ conversation.lastMessage || t('messages.noMessages') }}
@@ -139,15 +146,8 @@ async function startFirst() {
           </div>
         </template>
         <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <p class="text-xl font-extrabold text-ink">
-            {{ list.length === 0 ? t('messages.empty') : t('messages.select') }}
-          </p>
-          <p class="max-w-[46ch] text-sm text-muted">
-            {{ list.length === 0 ? t('messages.emptyBody') : t('messages.selectBody') }}
-          </p>
-          <UiAppButton v-if="list.length === 0" variant="secondary" @click="startFirst">
-            {{ t('communities.title') }}
-          </UiAppButton>
+          <p class="text-xl font-extrabold text-ink">{{ t('messages.select') }}</p>
+          <p class="max-w-[46ch] text-sm text-muted">{{ t('messages.selectBody') }}</p>
         </div>
       </section>
     </div>

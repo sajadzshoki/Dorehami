@@ -9,7 +9,7 @@
  *
  * It fetches every route in both locales and asserts the things that are easy to
  * regress and expensive to eyeball on each run:
- *   - the status code (pages render, the 404 boundary works, `/` negotiates);
+ *   - the status code (pages render, the 404 boundary works, `/` defaults to Persian);
  *   - `<html lang dir>` is correct in the *server* HTML (no client flip);
  *   - the visible navigation has no dead links (every href is a real route);
  *   - every page has exactly one <h1>, a <main> landmark and a skip link;
@@ -59,6 +59,17 @@ const LOCALES = [
   { code: 'fa', dir: 'rtl' },
   { code: 'en', dir: 'ltr' },
 ]
+
+// Physical-direction utilities that should never reach the Persian paint. The
+// one allowed exception is the decorative tick beside the raised tab; it is a
+// drawing, not flow layout. `scripts/rtl-check.mjs` audits the source; this
+// catches classes produced dynamically at render time.
+const PHYSICAL_DIRECTION = /^(?:-?(?:ml|mr|pl|pr|left|right)-|text-(?:left|right)$|space-x-)/
+function physicalDirectionClasses(html) {
+  return [...html.matchAll(/class="([^"]*)"/g)]
+    .flatMap((match) => match[1].split(/\s+/))
+    .filter((token) => PHYSICAL_DIRECTION.test(token) && token !== '-right-[1.75rem]')
+}
 
 // Admin pages must not disclose their existence to anonymous visitors: each one
 // fetches an admin-only API, and the page turns the refusal into a 404. Signed-in
@@ -139,10 +150,10 @@ record(
   privateWorkspacePage.headers.get('x-robots-tag') ?? 'missing',
 )
 
-// The prefix strategy negotiates a bare URL to the default locale.
+// The bare URL always resolves to the product default (Persian).
 const root = await get('/')
 record(
-  'bare URL redirects to the negotiated locale',
+  'bare URL redirects to Persian',
   root.status === 302 && root.location?.endsWith('/fa'),
   `${root.status} → ${root.location}`,
 )
@@ -167,6 +178,10 @@ for (const locale of LOCALES) {
     if (!/skipToContent|رفتن به محتوای اصلی|Skip to main content/.test(html)) problems.push('skip link')
     if (/<img(?![^>]*\balt=)[^>]*>/.test(html)) problems.push('image without alt')
     if (/<button[^>]*>\s*<\/button>/.test(html)) problems.push('empty button')
+    if (locale.code === 'fa') {
+      const physical = physicalDirectionClasses(html)
+      if (physical.length > 0) problems.push(`${physical.length} physical direction class(es)`)
+    }
     // Interactive hrefs must be real routes in this build, not `#` placeholders.
     // `#main-content` is the skip link; anything else starting with `#` is a placeholder.
     const deadLinks = [...html.matchAll(/href="(#[^"]*|javascript:[^"]*)"/g)]
@@ -288,13 +303,19 @@ record(
   'exactly one island item is current on the home route',
   homeCurrents.filter((item) => item.current).length === 1 &&
     homeCurrents.find((item) => item.current)?.key === 'nav.home',
-  homeCurrents.filter((item) => item.current).map((item) => item.key).join(', '),
+  homeCurrents
+    .filter((item) => item.current)
+    .map((item) => item.key)
+    .join(', '),
 )
 record(
   'home is not current on a non-home route',
   calendarCurrents.filter((item) => item.current).length === 1 &&
     calendarCurrents.find((item) => item.current)?.key === 'nav.calendar',
-  calendarCurrents.filter((item) => item.current).map((item) => item.key).join(', '),
+  calendarCurrents
+    .filter((item) => item.current)
+    .map((item) => item.key)
+    .join(', '),
 )
 const designPage = (await get('/fa/design')).html
 const markResponse = await fetch(`${BASE}/brand/mark-512.webp`)

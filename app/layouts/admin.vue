@@ -6,6 +6,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { user } = useSession()
+const { isRtl } = useDirection()
 
 const sections = computed(() => [
   { to: '/admin', label: t('admin.nav.dashboard'), icon: 'grid' as const },
@@ -31,7 +32,12 @@ const isActive = (to: string) =>
           {{ t('admin.badge') }}
         </span>
         <span v-if="user" class="ms-auto hidden text-sm text-muted sm:block">{{ user.displayName }}</span>
-        <UiAppButton :to="localePath('/app')" variant="secondary" size="sm" icon="arrow-left">
+        <UiAppButton
+          :to="localePath('/app')"
+          variant="secondary"
+          size="sm"
+          :icon="isRtl ? 'arrow-right' : 'arrow-left'"
+        >
           {{ t('admin.backToApp') }}
         </UiAppButton>
       </div>
