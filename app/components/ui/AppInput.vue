@@ -60,7 +60,7 @@ const describedBy = computed(() => {
         :autocomplete="props.autocomplete"
         :aria-invalid="props.error ? 'true' : undefined"
         :aria-describedby="describedBy"
-        class="h-11 w-full rounded-md border bg-raised px-3 text-sm text-ink placeholder:text-subtle transition-colors duration-[var(--duration-fast)] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-subtle"
+        class="h-11 w-full rounded-md border bg-raised px-3 text-base text-ink sm:text-sm placeholder:text-subtle transition-colors duration-[var(--duration-fast)] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-subtle"
         :class="props.error ? 'border-danger' : 'border-strong hover:border-strong focus:border-brand'"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />

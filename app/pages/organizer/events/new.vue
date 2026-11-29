@@ -246,7 +246,7 @@ async function submit() {
             class="rounded-pill px-3 py-1.5 text-xs font-semibold ring-1 transition-colors"
             :class="
               form.categories.includes(category.id)
-                ? 'bg-brand text-white ring-brand'
+                ? 'bg-brand text-brand-on ring-brand'
                 : 'bg-raised text-muted ring-subtle-line hover:text-ink'
             "
             :aria-pressed="form.categories.includes(category.id)"
@@ -308,7 +308,7 @@ async function submit() {
                 class="rounded-pill px-2.5 py-1 text-xs font-semibold ring-1"
                 :class="
                   form.weekdays.includes(day.value)
-                    ? 'bg-brand text-white ring-brand'
+                    ? 'bg-brand text-brand-on ring-brand'
                     : 'bg-raised text-muted ring-subtle-line'
                 "
                 :aria-pressed="form.weekdays.includes(day.value)"

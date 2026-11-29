@@ -8,7 +8,7 @@ const { t } = useI18n()
   <div class="flex min-h-dvh flex-col">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-2"
+      class="sr-only start-4 focus:not-sr-only focus:fixed focus:top-4 focus:z-50 focus:rounded-sm focus:bg-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-2"
     >
       {{ t('nav.skipToContent') }}
     </a>
@@ -19,7 +19,7 @@ const { t } = useI18n()
 
     <!-- The bottom island floats over the page, so the page needs enough bottom
        room to scroll its last element clear of it on a phone. -->
-    <main id="main-content" class="flex-1 pb-[var(--layout-bottom-offset)] md:pb-0" tabindex="-1">
+    <main id="main-content" class="flex-1 pb-[var(--layout-bottom-offset)] lg:pb-0" tabindex="-1">
       <slot />
     </main>
 

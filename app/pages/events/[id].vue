@@ -228,7 +228,7 @@ async function share() {
     </nav>
 
     <section class="page-container">
-      <div class="relative overflow-hidden rounded-2xl bg-ink sm:rounded-[2rem]">
+      <div class="relative overflow-hidden rounded-2xl bg-ink sm:rounded-2xl">
         <UiAppImage
           :name="image.name"
           crop="wide"
@@ -243,24 +243,24 @@ async function share() {
 
         <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-4">
           <div class="flex flex-wrap items-center gap-2">
-            <UiAppCategoryChip v-if="event.categories[0]" :category="primaryCategory" class="bg-white/95 shadow-1" />
+            <UiAppCategoryChip v-if="event.categories[0]" :category="primaryCategory" class="bg-raised/95 shadow-1" />
             <span
               v-if="event.format !== 'in_person'"
-              class="inline-flex items-center gap-1 rounded-pill bg-white/95 px-2.5 py-1 text-2xs font-bold text-cat-tech shadow-1"
+              class="inline-flex items-center gap-1 rounded-pill bg-raised/95 px-2.5 py-1 text-2xs font-bold text-cat-tech shadow-1"
             >
               <UiAppIcon name="globe" :size="13" />
               {{ formatLabel }}
             </span>
             <span
               v-if="event.status === 'cancelled'"
-              class="rounded-pill bg-danger px-2.5 py-1 text-2xs font-bold text-white shadow-1"
+              class="rounded-pill bg-danger px-2.5 py-1 text-2xs font-bold text-brand-on shadow-1"
             >
               {{ t('event.cancelledEvent') }}
             </span>
           </div>
           <button
             type="button"
-            class="grid size-10 place-items-center rounded-pill bg-white/95 text-ink shadow-1 transition-transform active:scale-95"
+            class="grid size-10 place-items-center rounded-pill bg-raised/95 text-ink shadow-1 transition-transform active:scale-95"
             :aria-label="shareLabel"
             @click="share"
           >
@@ -268,7 +268,7 @@ async function share() {
           </button>
         </div>
 
-        <div class="absolute inset-x-0 bottom-0 p-4 text-white sm:p-7">
+        <div class="absolute inset-x-0 bottom-0 p-4 text-on-photo sm:p-7">
           <div class="flex items-end gap-4">
             <UiAppDateBadge
               v-if="nextOccurrence"
@@ -277,12 +277,12 @@ async function share() {
               tone="solid"
             />
             <div class="min-w-0">
-              <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-white/80">
+              <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-on-photo/80">
                 <template v-if="nextOccurrence">{{ relative }} · {{ parts?.time }}</template>
                 <template v-else>{{ t('event.noUpcoming') }}</template>
               </p>
               <h1 class="mt-1 text-2xl font-black leading-tight sm:text-4xl">{{ event.title }}</h1>
-              <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/85">
+              <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-photo/85">
                 <span class="flex items-center gap-1.5">
                   <UiAppIcon name="pin" :size="14" />
                   {{ locationLine }}

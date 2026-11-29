@@ -148,13 +148,16 @@ async function toggleBrowserPush() {
             :aria-checked="subscribed"
             :aria-label="t('notifications.pushDeviceTitle')"
             :disabled="pushBusy || !pushAvailable || (!subscribed && !pushConfigured)"
-            class="relative h-6 w-11 shrink-0 rounded-pill border border-subtle-line transition-colors disabled:opacity-50"
+            class="relative h-[1.5rem] w-[2.75rem] shrink-0 rounded-pill border border-subtle-line transition-colors disabled:opacity-50"
             :class="subscribed ? 'bg-brand' : 'bg-sunken'"
             @click="toggleBrowserPush"
           >
+            <!-- Explicit sizes: this project remaps Tailwind's spacing scale, so
+                 `h-6`/`w-11` are not the standard 24/44px. The knob must stay
+                 inside the track in both reading directions. -->
             <span
-              class="absolute top-0.5 size-4 rounded-pill bg-white shadow-1 transition-[inset-inline]"
-              :class="subscribed ? 'start-[1.4rem]' : 'start-0.5'"
+              class="absolute top-[2px] size-[1.125rem] rounded-pill bg-switch-knob shadow-1 transition-[inset-inline]"
+              :class="subscribed ? 'start-[1.375rem]' : 'start-[2px]'"
             />
           </button>
         </div>
@@ -187,13 +190,13 @@ async function toggleBrowserPush() {
             :aria-checked="row.push"
             :aria-label="t(`notifications.types.${row.type}`)"
             :disabled="saving"
-            class="relative h-5 w-9 shrink-0 rounded-pill border border-subtle-line transition-colors disabled:opacity-60"
+            class="relative h-[1.25rem] w-[2.25rem] shrink-0 rounded-pill border border-subtle-line transition-colors disabled:opacity-60"
             :class="row.push ? 'bg-brand' : 'bg-sunken'"
             @click="toggle(row)"
           >
             <span
-              class="absolute top-0.5 size-3.5 rounded-pill bg-white shadow-1 transition-[inset-inline]"
-              :class="row.push ? 'start-[1.15rem]' : 'start-0.5'"
+              class="absolute top-[2px] size-[0.875rem] rounded-pill bg-switch-knob shadow-1 transition-[inset-inline]"
+              :class="row.push ? 'start-[1.25rem]' : 'start-[2px]'"
             />
           </button>
         </li>

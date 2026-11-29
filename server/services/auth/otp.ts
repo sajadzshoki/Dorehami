@@ -150,7 +150,10 @@ export async function requestOtp(deps: OtpDeps, input: OtpRequestInput): Promise
   // here would turn this endpoint into a free account-existence oracle.
 
   // ---- create + deliver ---------------------------------------------------
-  const code = generateOtpCode(CODE_LENGTH)
+  // The development code is still hashed, stored, expired and single-use exactly
+  // like a random one. `devOtpEnabled` is false in production and requires an
+  // explicit development flag + mock SMS provider, so there is no bypass path.
+  const code = config.devOtpEnabled && config.devOtpCode ? config.devOtpCode : generateOtpCode(CODE_LENGTH)
   const salt = randomSalt()
   const expiresAt = new Date(now.getTime() + config.otpTtlSeconds * 1000)
 

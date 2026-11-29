@@ -89,6 +89,54 @@ describe('environment configuration', () => {
     expect(() => parseConfig({ ...validProduction, SMS_PROVIDER: 'mock' })).toThrow(ConfigurationError)
   })
 
+  it('enables the development OTP only with the explicit development flags', () => {
+    const development = parseConfig({
+      NODE_ENV: 'development',
+      SMS_PROVIDER: 'mock',
+      DEV_AUTH_MOCK: 'true',
+      DEV_OTP_CODE: '123456',
+    })
+    expect(development.devOtpEnabled).toBe(true)
+    expect(development.devOtpCode).toBe('123456')
+
+    // Explicit opt-in and mock provider are both required; a code alone is not
+    // enough, and the test environment never enables the bypass.
+    expect(() => parseConfig({ NODE_ENV: 'development', SMS_PROVIDER: 'mock', DEV_OTP_CODE: '123456' })).toThrow(
+      ConfigurationError,
+    )
+    expect(() =>
+      parseConfig({ NODE_ENV: 'test', SMS_PROVIDER: 'mock', DEV_AUTH_MOCK: 'true', DEV_OTP_CODE: '123456' }),
+    ).toThrow(ConfigurationError)
+    expect(() =>
+      parseConfig({
+        NODE_ENV: 'development',
+        SMS_PROVIDER: 'kavenegar',
+        DEV_AUTH_MOCK: 'true',
+        DEV_OTP_CODE: '123456',
+      }),
+    ).toThrow(ConfigurationError)
+  })
+
+  it('rejects development authentication and mock data in production', () => {
+    for (const env of [
+      { DEV_AUTH_MOCK: 'true', DEV_OTP_CODE: '123456', SMS_PROVIDER: 'mock' },
+      { DEV_OTP_CODE: '123456' },
+      { DEV_MOCK_DATA: 'true' },
+    ]) {
+      expect(() => parseConfig({ ...validProduction, ...env })).toThrow(ConfigurationError)
+    }
+    const config = parseConfig({ ...validProduction })
+    expect(config.devOtpEnabled).toBe(false)
+    expect(config.devOtpCode).toBeUndefined()
+    expect(config.devMockData).toBe(false)
+  })
+
+  it('rejects malformed development OTP codes', () => {
+    expect(() =>
+      parseConfig({ NODE_ENV: 'development', SMS_PROVIDER: 'mock', DEV_AUTH_MOCK: 'true', DEV_OTP_CODE: '12ab' }),
+    ).toThrow(ConfigurationError)
+  })
+
   it('allows mock provider and debug logging outside production', () => {
     const config = parseConfig({ NODE_ENV: 'test', SMS_PROVIDER: 'mock', LOG_LEVEL: 'debug' })
     expect(config.smsProvider).toBe('mock')

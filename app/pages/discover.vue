@@ -215,7 +215,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
               v-model="filters.q"
               type="search"
               :placeholder="t('discover.searchPlaceholder')"
-              class="h-10 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-subtle focus:outline-none"
+              class="h-10 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-subtle focus:outline-none sm:text-sm"
             />
             <button
               v-if="filters.q"
@@ -237,7 +237,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
               {{ t('discover.filters') }}
               <span
                 v-if="activeCount"
-                class="grid size-5 place-items-center rounded-pill bg-brand-strong text-2xs font-bold text-white"
+                class="grid size-5 place-items-center rounded-pill bg-brand-strong text-2xs font-bold text-brand-on"
               >
                 {{ formatNumber(activeCount, locale as 'fa' | 'en') }}
               </span>

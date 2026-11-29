@@ -26,6 +26,7 @@
   --color-sunken: var(--surface-sunken);
   --color-surface-warm: var(--surface-warm);
   --color-surface-inverse: var(--surface-inverse);
+  --color-inverse-raised: var(--surface-inverse-raised);
   --color-accent-soft: var(--surface-accent-soft);
 
   /* Text */
@@ -35,6 +36,9 @@
   --color-subtle: var(--text-subtle);
   --color-on-inverse: var(--text-inverse);
   --color-on-inverse-muted: var(--text-on-inverse-muted);
+  --color-on-photo: var(--text-on-photo);
+  --color-photo-scrim: var(--surface-photo-scrim);
+  --color-switch-knob: var(--surface-switch-knob);
   --color-link: var(--text-link);
   --color-on-accent: var(--text-on-accent);
 
@@ -151,6 +155,9 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* Keep a focused field clear of the floating island when the browser scrolls
+       it into view (mobile keyboards do this without a visual viewport event). */
+    scroll-padding-block-end: calc(var(--layout-bottom-offset) + 1rem);
   }
 
   html,
@@ -277,6 +284,13 @@
     scroll-snap-type: inline mandatory;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    /* Chromium/RTL bug workaround: a horizontal scroller's off-screen content
+       otherwise contributes its full scroll width to the document, making the
+       page look horizontally scrollable even though the rail clips it. Paint
+       containment keeps the overflow inside the rail without disabling its
+       scrolling, and it does not affect the rail's own snap/shadows because the
+       rail pads its content. */
+    contain: paint;
   }
 
   .rail::-webkit-scrollbar {

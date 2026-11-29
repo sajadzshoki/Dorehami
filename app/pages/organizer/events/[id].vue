@@ -600,7 +600,7 @@ const publicPath = computed(() => (event.value ? localePath(`/events/${event.val
                     class="rounded-pill px-2.5 py-1 text-xs font-semibold ring-1"
                     :class="
                       series.weekdays.includes(day.value)
-                        ? 'bg-brand text-white ring-brand'
+                        ? 'bg-brand text-brand-on ring-brand'
                         : 'bg-sunken text-muted ring-subtle-line'
                     "
                     :aria-pressed="series.weekdays.includes(day.value)"

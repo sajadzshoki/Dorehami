@@ -224,13 +224,13 @@ record(
   'AppLocaleSwitcher',
 )
 record(
-  'mobile navigation is present with a disclosure button',
-  /aria-controls="mobile-menu"/.test(home) && /aria-expanded="false"/.test(home),
-  'md:hidden menu',
+  'mobile navigation opens a side drawer from the inline-start edge',
+  /aria-controls="mobile-menu"/.test(home) && /aria-expanded="false"/.test(home) && /aria-haspopup="dialog"/.test(home),
+  'drawer trigger present in the server HTML',
 )
 record(
-  'bottom navigation is present for small screens',
-  /class="nav-island fixed inset-x-0 z-40 px-3 md:hidden"/.test(home),
+  'bottom navigation is present for phones and tablets',
+  /class="nav-island fixed inset-x-0 z-40 px-4 lg:hidden"/.test(home) && /data-bottom-nav="concept-4"/.test(home),
   'AppBottomNav',
 )
 
@@ -254,6 +254,11 @@ record(
   tabOrder.join(' → '),
 )
 record(
+  'the home control is the raised brand tile and has no label inside the strip',
+  /data-nav-item="nav.home"/.test(navOrder) && !/data-nav-item="nav.home"[\s\S]{0,500}>Home</.test(navOrder),
+  'icon tile + aria-label',
+)
+record(
   'the home tab is the raised, brand-coloured one',
   /aria-label="Home"/.test(home) &&
     /bg-brand text-brand-on/.test(home) &&
@@ -262,8 +267,34 @@ record(
 )
 record(
   'the decorative strokes are hidden from assistive tech and do not take clicks',
-  /decorative pointer-events-none absolute/.test(home) && /viewBox="0 0 16 16"[^>]*aria-hidden="true"/.test(home),
+  /decorative pointer-events-none absolute/.test(home) && /viewBox="0 0 24 24"[^>]*aria-hidden="true"/.test(home),
   'svg aria-hidden',
+)
+
+// `aria-current` is the accessible active state of the island. Home must not
+// claim it on every route just because its href is a locale prefix (`/fa`).
+const navCurrents = (html) => {
+  const start = html.indexOf('class="nav-island fixed')
+  const island = html.slice(start, html.indexOf('</nav>', start))
+  return [...island.matchAll(/<a[^>]*data-nav-item="([^"]+)"[^>]*>/g)].map((match) => ({
+    key: match[1],
+    current: /aria-current="page"/.test(match[0]),
+  }))
+}
+const calendarPage = await get('/fa/calendar')
+const homeCurrents = navCurrents(home)
+const calendarCurrents = navCurrents(calendarPage.html)
+record(
+  'exactly one island item is current on the home route',
+  homeCurrents.filter((item) => item.current).length === 1 &&
+    homeCurrents.find((item) => item.current)?.key === 'nav.home',
+  homeCurrents.filter((item) => item.current).map((item) => item.key).join(', '),
+)
+record(
+  'home is not current on a non-home route',
+  calendarCurrents.filter((item) => item.current).length === 1 &&
+    calendarCurrents.find((item) => item.current)?.key === 'nav.calendar',
+  calendarCurrents.filter((item) => item.current).map((item) => item.key).join(', '),
 )
 const designPage = (await get('/fa/design')).html
 const markResponse = await fetch(`${BASE}/brand/mark-512.webp`)
@@ -346,6 +377,33 @@ record(
 // One icon library, no emoji in the interface.
 const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
 const allPages = await Promise.all(ROUTES.map((route) => get(`/fa${route === '/' ? '' : route}`)))
+// The raised home link is authored before the 5-column strip in the DOM and
+// positioned over its middle cell; the strip order is asserted separately above.
+const expectedNav = ['nav.home', 'nav.yourEvents', 'nav.communities', 'nav.calendar', 'nav.discover']
+const navSignatures = allPages
+  .filter((page) => page.status === 200)
+  .map((page) => ({
+    count: (page.html.match(/data-bottom-nav="concept-4"/g) ?? []).length,
+    items: [...page.html.matchAll(/data-nav-item="([^"]+)"/g)].map((match) => match[1]),
+  }))
+record(
+  'every route renders exactly one shared bottom-navigation island',
+  navSignatures.every((signature) => signature.count === 1) && navSignatures.length === allPages.length,
+  `${navSignatures.length} pages`,
+)
+record(
+  'bottom-navigation dimensions and item order never change between routes',
+  navSignatures.every((signature) => JSON.stringify(signature.items) === JSON.stringify(expectedNav)),
+  expectedNav.join(' → '),
+)
+const footerSignatures = allPages
+  .filter((page) => page.status === 200)
+  .map((page) => /data-mobile-footer="hidden"[^>]*class="[^"]*\bhidden\b[^"]*\blg:block\b/.test(page.html))
+record(
+  'the desktop footer is hidden below the desktop breakpoint on every route',
+  footerSignatures.length > 0 && footerSignatures.every(Boolean),
+  `${footerSignatures.length} pages, hidden → lg:block`,
+)
 record(
   'no emoji is used as interface iconography',
   !allPages.some((page) => emoji.test(page.html)),

@@ -32,7 +32,7 @@ const tones: Record<Tone, { box: string; icon: 'info' | 'check' | 'alert'; role:
     <button
       v-if="props.dismissible"
       type="button"
-      class="-me-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-sm hover:bg-black/5 dark:hover:bg-white/10"
+      class="-me-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-sm hover:bg-ink/5 dark:hover:bg-on-photo/10"
       @click="dismissed = true"
     >
       <UiAppIcon name="close" :size="14" />

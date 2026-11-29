@@ -18,18 +18,18 @@ useSeoMeta({
 })
 
 const themes = computed(() => [
-  { value: 'light', label: t('theme.light'), icon: 'sun' as const, swatch: ['bg-[#f7f7f9]', 'bg-white', 'bg-ink'] },
+  { value: 'light', label: t('theme.light'), icon: 'sun' as const, swatch: ['bg-canvas', 'bg-raised', 'bg-ink'] },
   {
     value: 'dark',
     label: t('theme.dark'),
     icon: 'moon' as const,
-    swatch: ['bg-[#101319]', 'bg-[#181c23]', 'bg-[#f4f5f7]'],
+    swatch: ['bg-surface-inverse', 'bg-inverse-raised', 'bg-on-inverse'],
   },
   {
     value: 'system',
     label: t('theme.system'),
     icon: 'system' as const,
-    swatch: ['bg-gradient-to-br from-[#f7f7f9] to-[#101319]', 'bg-white', 'bg-[#5b6472]'],
+    swatch: ['bg-gradient-to-br from-canvas to-surface-inverse', 'bg-raised', 'bg-muted'],
   },
 ])
 

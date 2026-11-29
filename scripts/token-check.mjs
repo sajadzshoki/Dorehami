@@ -51,6 +51,9 @@ const required = [
   'text-secondary',
   'text-muted',
   'text-inverse',
+  'text-on-photo',
+  'surface-photo-scrim',
+  'surface-switch-knob',
   'text-link',
   'text-on-accent',
   'accent',
@@ -101,6 +104,19 @@ record(
   missing.dark.join(', ') || `${required.length} tokens`,
 )
 
+// Photography is dark in both themes, so its text and chip scrim must not flip with
+// `--text-inverse`; a theme override here would make overlay copy disappear.
+const photoTextFixed = resolve('text-on-photo', light) === resolve('text-on-photo', dark)
+const photoScrimFixed = resolve('surface-photo-scrim', light) === resolve('surface-photo-scrim', dark)
+const switchKnobFixed = resolve('surface-switch-knob', light) === resolve('surface-switch-knob', dark)
+record(
+  'photo overlay and switch-knob colours stay fixed between themes',
+  photoTextFixed && photoScrimFixed && switchKnobFixed,
+  photoTextFixed && photoScrimFixed && switchKnobFixed
+    ? undefined
+    : 'text-on-photo, surface-photo-scrim or surface-switch-knob differs in dark',
+)
+
 // --------------------------------------------------------------- contrast
 const rgb = (hex) => {
   const value = hex.replace('#', '')
@@ -130,6 +146,7 @@ const PAIRS = [
   ['accent-contrast', 'accent', 4.5, 'primary button label'],
   ['accent-contrast', 'accent-hover', 4.5, 'primary button label, hover'],
   ['text-inverse', 'surface-inverse', 4.5, 'text on inverse surfaces'],
+  ['text-on-photo', 'surface-photo-scrim', 4.5, 'text on photography'],
   ['success', 'success-soft', 4.5, 'success alert text'],
   ['warning', 'warning-soft', 4.5, 'warning alert text'],
   ['danger', 'danger-soft', 4.5, 'error alert text'],

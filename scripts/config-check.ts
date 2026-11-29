@@ -120,6 +120,31 @@ expectFailure(
   'VAPID_SUBJECT',
 )
 expectFailure(
+  'production development OTP bypass',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
+    ...MEDIA_SAMPLE,
+    DEV_AUTH_MOCK: 'true',
+    DEV_OTP_CODE: '123456',
+  },
+  'DEV_AUTH_MOCK',
+)
+expectFailure(
+  'production mock data flag',
+  {
+    NODE_ENV: 'production',
+    APP_BASE_URL: 'https://example.test',
+    DATABASE_URL: SECRET_SAMPLE,
+    ...AUTH_SAMPLE,
+    ...MEDIA_SAMPLE,
+    DEV_MOCK_DATA: 'true',
+  },
+  'DEV_MOCK_DATA',
+)
+expectFailure(
   'production missing DATABASE_URL',
   { NODE_ENV: 'production', APP_BASE_URL: 'https://example.test' },
   'DATABASE_URL',

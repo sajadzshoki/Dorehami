@@ -201,6 +201,34 @@ try {
     [userId, ORGANIZER_SLUG, ORGANIZER_NAME, 'یک گروه محلی که دورهمی‌های کوچک و آرام می‌سازد.'],
   )
 
+  // A couple of stable community profiles make the member/community surfaces
+  // readable before real people join. These are sample *records*, not a bypass:
+  // they live in the development database and are created only when absent.
+  const demoPeople = [
+    { phone: '+989120000002', name: 'سارا محمدی' },
+    { phone: '+989120000003', name: 'امیر رضایی' },
+  ]
+  const demoUserIds = []
+  for (const person of demoPeople) {
+    const found = await client.query('select id from users where phone = $1', [person.phone])
+    let demoId = found.rows[0]?.id
+    if (!demoId) {
+      const inserted = await client.query(
+        `insert into users (id, phone, status, onboarded_at, created_at, updated_at)
+         values ($1, $2, 'active', now(), now(), now()) returning id`,
+        [randomUUID(), person.phone],
+      )
+      demoId = inserted.rows[0].id
+    }
+    await client.query(
+      `insert into user_profiles (user_id, display_name, created_at, updated_at)
+       values ($1, $2, now(), now())
+       on conflict (user_id) do update set display_name = excluded.display_name, updated_at = now()`,
+      [demoId, person.name],
+    )
+    demoUserIds.push(demoId)
+  }
+
   for (const event of events) {
     const existing = await client.query('select id from events where slug = $1', [event.slug])
     if (existing.rowCount > 0) continue
@@ -289,6 +317,53 @@ try {
     ])
     console.log(`seeded community ${COMMUNITY_SLUG}`)
     community = { rowCount: 1 }
+  }
+
+  // A second published community so the discovery grid and member counts have
+  // more than one shape to render.
+  let secondCommunity = await client.query('select id from communities where slug = $1', ['music-circle'])
+  if (secondCommunity.rowCount === 0) {
+    const secondId = randomUUID()
+    await client.query(
+      `insert into communities
+         (id, founder_id, name, description, city_id, join_policy, publication_status, slug,
+          search_text, published_at, created_at, updated_at)
+       values ($1, $2, $3, $4, $5, 'open', 'published', $6, $7, now(), now(), now())`,
+      [
+        secondId,
+        userId,
+        'حلقهٔ موسیقی',
+        'شنونده‌ها و نوازنده‌های تازه‌کار که هر ماه یک شب خانه‌ای دور هم می‌نوازند و دربارهٔ آهنگ‌ها گپ می‌زنند.',
+        CITIES.tehran,
+        'music-circle',
+        'حلقه موسیقی شنونده‌ها و نوازنده‌های تازه‌کار',
+      ],
+    )
+    await client.query('insert into community_categories (community_id, category_id) values ($1, $2)', [
+      secondId,
+      CATEGORIES.music,
+    ])
+    await client.query(
+      `insert into community_memberships (community_id, user_id, role, status, joined_at, created_at, updated_at)
+       values ($1, $2, 'manager', 'active', now(), now(), now())
+       on conflict do nothing`,
+      [secondId, userId],
+    )
+    for (const demoId of demoUserIds) {
+      await client.query(
+        `insert into community_memberships (community_id, user_id, role, status, joined_at, created_at, updated_at)
+         values ($1, $2, 'member', 'active', now(), now(), now())
+         on conflict do nothing`,
+        [secondId, demoId],
+      )
+    }
+    await client.query(
+      `insert into community_posts (community_id, author_id, body, status, created_at, updated_at)
+       values ($1, $2, $3, 'published', now(), now())`,
+      [secondId, demoUserIds[0], 'این هفته سازها را می‌آوریم؛ اگر تازه‌کاری، فقط خودت و کنجکاوی‌ات کافی است.'],
+    )
+    console.log('seeded community music-circle')
+    secondCommunity = { rowCount: 1 }
   }
 
   await client.query('commit')

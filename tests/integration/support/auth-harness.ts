@@ -41,6 +41,7 @@ import meAccountVerify from '../../../server/api/v1/me/account/verify.post'
 import catalogGet from '../../../server/api/v1/catalog/index.get'
 import profileGet from '../../../server/api/v1/profiles/[id].get'
 import devSmsLast from '../../../server/api/dev/sms/last.get'
+import devStatus from '../../../server/api/dev/status.get'
 import eventsList from '../../../server/api/v1/events/index.get'
 import eventDetail from '../../../server/api/v1/events/[slug].get'
 import eventIcs from '../../../server/api/v1/events/[slug]/calendar.ics.get'
@@ -303,6 +304,7 @@ const ROUTES: [string, string, RouteModule][] = [
   ['GET', '/api/v1/media/:id/content', mediaContent as RouteModule],
   ['DELETE', '/api/v1/media/:id', mediaDelete as RouteModule],
   ['GET', '/api/dev/sms/last', devSmsLast as RouteModule],
+  ['GET', '/api/dev/status', devStatus as RouteModule],
 ]
 
 function parseCookies(headers: Headers): { cookies: Record<string, string>; raw: string[] } {

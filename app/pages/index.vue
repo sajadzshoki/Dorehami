@@ -99,7 +99,7 @@ const leadRelative = computed(() =>
       <div
         class="page-container grid gap-10 pb-12 pt-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-20 lg:pt-14"
       >
-        <div class="max-w-xl">
+        <div class="min-w-0 max-w-xl">
           <p
             class="inline-flex items-center gap-2 rounded-pill bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand-strong"
           >
@@ -119,10 +119,10 @@ const leadRelative = computed(() =>
           <p class="mt-4 max-w-[46ch] text-base text-muted sm:text-lg">{{ t('home.heroBody') }}</p>
 
           <!-- Search: the primary action, not a marketing button. -->
-          <form class="mt-7" role="search" @submit.prevent="search">
+          <form class="mt-7 min-w-0" role="search" @submit.prevent="search">
             <label for="hero-search" class="sr-only">{{ t('home.searchLabel') }}</label>
             <div
-              class="flex items-center gap-1 rounded-pill bg-raised p-1.5 shadow-2 ring-1 ring-subtle-line focus-within:ring-2 focus-within:ring-[var(--accent-ring)]"
+              class="flex min-w-0 items-center gap-1 rounded-pill bg-raised p-1.5 shadow-2 ring-1 ring-subtle-line focus-within:ring-2 focus-within:ring-[var(--accent-ring)]"
             >
               <UiAppIcon name="search" :size="20" class="ms-3 shrink-0 text-subtle" />
               <input
@@ -130,9 +130,9 @@ const leadRelative = computed(() =>
                 v-model="query"
                 type="search"
                 :placeholder="t('discover.searchPlaceholder')"
-                class="h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-ink placeholder:text-subtle focus:outline-none sm:text-base"
+                class="h-11 min-w-0 flex-1 bg-transparent px-2 text-base text-ink placeholder:text-subtle focus:outline-none"
               />
-              <UiAppButton type="submit" size="md" class="rounded-pill px-5">
+              <UiAppButton type="submit" size="md" class="shrink-0 rounded-pill px-5">
                 {{ t('home.searchButton') }}
               </UiAppButton>
             </div>
@@ -164,10 +164,10 @@ const leadRelative = computed(() =>
         </div>
 
         <!-- A real event, treated as the visual anchor of the page. -->
-        <div v-if="lead" class="relative">
+        <div v-if="lead" class="relative min-w-0">
           <NuxtLink
             :to="localePath(`/events/${lead.id}`)"
-            class="group relative block overflow-hidden rounded-[2rem] bg-ink shadow-3 ring-1 ring-ink/10"
+            class="group relative block overflow-hidden rounded-2xl bg-ink shadow-3 ring-1 ring-ink/10"
           >
             <UiAppImage
               :name="lead.image.name"
@@ -185,34 +185,34 @@ const leadRelative = computed(() =>
                 {{ t('home.featuredHint') }}
               </span>
               <span
-                class="flex items-center gap-1 rounded-pill bg-black/35 px-2.5 py-1 text-2xs font-semibold text-white backdrop-blur-sm"
+                class="flex items-center gap-1 rounded-pill bg-photo-scrim/35 px-2.5 py-1 text-2xs font-semibold text-on-photo backdrop-blur-sm"
               >
                 <UiAppIcon name="heart-filled" :size="12" />
                 {{ formatNumber(lead.registered, locale as 'fa' | 'en') }}
               </span>
             </div>
 
-            <div class="absolute inset-x-0 bottom-0 p-5 text-white">
+            <div class="absolute inset-x-0 bottom-0 p-5 text-on-photo">
               <div class="flex items-end gap-4">
                 <UiAppDateBadge :date="lead.startsAt" :time-zone="lead.timeZone" tone="solid" />
                 <div class="min-w-0">
-                  <p class="text-2xs font-semibold uppercase tracking-[var(--tracking-wide)] text-white/80">
+                  <p class="text-2xs font-semibold uppercase tracking-[var(--tracking-wide)] text-on-photo/80">
                     {{ leadRelative }} · {{ leadParts?.time }}
                   </p>
                   <h2 class="mt-1 text-xl font-extrabold leading-snug sm:text-2xl">{{ local(lead.title) }}</h2>
-                  <p class="mt-1.5 flex items-center gap-1.5 text-xs text-white/85">
+                  <p class="mt-1.5 flex items-center gap-1.5 text-xs text-on-photo/85">
                     <UiAppIcon name="pin" :size="14" />
                     {{ local(lead.venue) }} · {{ local(lead.city) }}
                   </p>
                 </div>
               </div>
               <div class="mt-4 flex items-center justify-between gap-3">
-                <span class="flex items-center gap-2 text-xs font-medium text-white/90">
+                <span class="flex items-center gap-2 text-xs font-medium text-on-photo/90">
                   <UiAppAvatar :name="local(lead.hostName)" size="sm" />
                   {{ t('event.hostedBy') }} {{ local(lead.hostName) }}
                 </span>
                 <span
-                  class="inline-flex items-center gap-1 rounded-pill bg-white px-3 py-1.5 text-xs font-bold text-ink"
+                  class="inline-flex items-center gap-1 rounded-pill bg-raised px-3 py-1.5 text-xs font-bold text-ink"
                 >
                   {{ t('event.joinCta') }}
                   <UiAppIcon :name="isRtl ? 'arrow-left' : 'arrow-right'" :size="14" />
@@ -226,7 +226,7 @@ const leadRelative = computed(() =>
           <NuxtLink
             v-if="runnersUp[0]"
             :to="localePath(`/events/${runnersUp[0].id}`)"
-            class="absolute -bottom-5 start-4 hidden max-w-[17rem] items-center gap-2.5 rounded-lg bg-raised p-2.5 pe-4 shadow-2 ring-1 ring-subtle-line/70 sm:flex lg:-start-6"
+            class="absolute top-full start-4 mt-2 hidden max-w-[17rem] items-center gap-2.5 rounded-lg bg-raised p-2.5 pe-4 shadow-2 ring-1 ring-subtle-line/70 sm:flex lg:-start-6"
           >
             <UiAppDateBadge :date="runnersUp[0].startsAt" tone="soft" size="sm" />
             <span class="min-w-0">
@@ -257,11 +257,11 @@ const leadRelative = computed(() =>
         :see-all-label="t('common.seeAll')"
       />
 
-      <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
         <!-- Big second pick -->
         <NuxtLink
           :to="localePath(`/events/${secondary.id}`)"
-          class="group grid overflow-hidden rounded-xl bg-raised ring-1 ring-subtle-line/70 transition-shadow hover:shadow-2 sm:grid-cols-[1.1fr_1fr]"
+          class="group grid min-w-0 overflow-hidden rounded-xl bg-raised ring-1 ring-subtle-line/70 transition-shadow hover:shadow-2 sm:grid-cols-[1.1fr_1fr]"
         >
           <UiAppImage
             :name="secondary.image.name"
@@ -269,7 +269,7 @@ const leadRelative = computed(() =>
             :alt="local(secondary.image.alt)"
             rounded="none"
             zoom
-            class="h-full min-h-[15rem]"
+            class="w-full sm:h-full sm:min-h-[15rem]"
             sizes="(max-width: 640px) 92vw, 420px"
           />
           <div class="flex flex-col gap-3 p-5 sm:p-6">
@@ -295,7 +295,7 @@ const leadRelative = computed(() =>
         </NuxtLink>
 
         <!-- Stacked compact list: different rhythm, no photos -->
-        <div class="flex flex-col gap-2 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70">
+        <div class="flex min-w-0 flex-col gap-2 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70">
           <p class="px-2 pb-1 pt-1 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
             {{ t('home.rails.soonTitle') }}
           </p>
@@ -312,7 +312,7 @@ const leadRelative = computed(() =>
           <NuxtLink
             :to="{ path: localePath('/discover'), query: { category: category.id } }"
             class="group flex h-full flex-col justify-between gap-6 rounded-lg p-4 ring-1 ring-inset transition-transform duration-200 ease-[var(--ease-standard)] hover:-translate-y-1 sm:p-5"
-            :class="[category.bg, index === 0 ? 'rounded-[1.75rem]' : '']"
+            :class="[category.bg, index === 0 ? 'rounded-xl' : '']"
           >
             <span
               class="grid size-11 place-items-center rounded-md bg-raised/80 shadow-1 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:rotate-6"
@@ -461,7 +461,7 @@ const leadRelative = computed(() =>
       <div
         class="grid overflow-hidden rounded-2xl bg-surface-warm ring-1 ring-amber-500/15 lg:grid-cols-[1.05fr_0.95fr]"
       >
-        <div class="flex flex-col justify-center gap-4 p-7 sm:p-10">
+        <div class="flex min-w-0 flex-col justify-center gap-4 p-7 sm:p-10">
           <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-cat-craft">
             {{ t('home.communityTitle') }}
           </p>
@@ -481,7 +481,7 @@ const leadRelative = computed(() =>
             </UiAppButton>
           </div>
         </div>
-        <div class="relative min-h-[16rem]">
+        <div class="relative min-h-[16rem] min-w-0">
           <UiAppImage
             name="writing"
             crop="card"

@@ -207,7 +207,7 @@ function membershipLabel(community: CommunitySummary) {
                 class="grid size-full place-items-center text-3xl font-black text-brand-strong"
                 aria-hidden="true"
               >
-                {{ community.name.slice(0, 2) }}
+                {{ community.name.trim().charAt(0) }}
               </span>
             </div>
             <div class="flex flex-1 flex-col p-4">

@@ -146,7 +146,7 @@ function notify() {
       <h2 id="design-brand" class="text-xl font-extrabold text-ink">{{ t('design.brandTitle') }}</h2>
       <p class="mt-1.5 max-w-[62ch] text-sm text-muted">{{ t('design.brandLead') }}</p>
       <div class="mt-4 grid gap-3 sm:grid-cols-[1.2fr_1fr]">
-        <div class="flex items-center justify-between gap-4 rounded-xl bg-brand p-5 text-white">
+        <div class="flex items-center justify-between gap-4 rounded-xl bg-brand p-5 text-brand-on">
           <div>
             <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] opacity-80">--brand</p>
             <p class="mt-1 text-lg font-extrabold">#ff3030</p>
@@ -158,7 +158,7 @@ function notify() {
             <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)] opacity-80">--accent</p>
             <p class="mt-1 text-lg font-extrabold">#c81e1e</p>
           </div>
-          <span class="rounded-pill bg-white/15 px-2.5 py-1 text-2xs font-bold">AA 5.74:1</span>
+          <span class="rounded-pill bg-brand-on/15 px-2.5 py-1 text-2xs font-bold">AA 5.74:1</span>
         </div>
       </div>
     </section>

@@ -138,3 +138,36 @@ release gate is [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md), and recovery is
 
 Do not copy the development `.env` to a server. The production configuration gate
 rejects mock SMS and in-memory media explicitly.
+
+## Local testing without an SMS provider (Phase 10)
+
+The quickest path is:
+
+```bash
+cp .env.example .env          # sets SMS_PROVIDER=mock and a local SESSION_SECRET
+# start PostgreSQL (docker compose up -d postgres, or use an existing local DB)
+pnpm dev:mock
+```
+
+`pnpm dev:mock` applies migrations, seeds the realistic local sample catalogue
+(idempotent, development only) and starts Nuxt with:
+
+```
+DEV_AUTH_MOCK=true
+DEV_OTP_CODE=123456
+DEV_MOCK_DATA=true
+DEV_DEMO_PHONE=09120000001
+```
+
+Open `http://localhost:3000/fa/login`. The development panel shows the code; the
+seeded demo number is offered as a shortcut. Requesting a code does not call an
+SMS provider—the mock adapter receives it—and the fixed code still expires,
+counts attempts and is single-use. You can use any valid Iranian mobile number.
+
+To disable the seams, set `DEV_AUTH_MOCK=false` and `DEV_MOCK_DATA=false` (or
+remove them) and restart. `NODE_ENV=production` rejects all three development
+flags at boot; see `ENVIRONMENT-AND-SECRETS.md`.
+
+The sample data is inserted into the local PostgreSQL database by
+`scripts/seed-dev.mjs`. It is not a fixture API and it is never loaded in
+production.

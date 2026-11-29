@@ -78,6 +78,9 @@ once in `app/assets/css/tokens.css`.
 | `--text-muted` | `#5b6472` | `#a9b1bd` | metadata, captions |
 | `--text-subtle` | `#6b7482` | `#949cab` | eyebrows, hints (AA on canvas) |
 | `--text-on-accent` | `#ffffff` | `#101319` | label on the accent fill |
+| `--text-on-photo` | `#f7f7f9` | `#f7f7f9` | copy over photography (never flips) |
+| `--surface-photo-scrim` | `#161a21` | `#161a21` | neutral chip behind copy on photos |
+| `--surface-switch-knob` | `#ffffff` | `#ffffff` | switch knob on any track |
 | `--text-link` | `#c81e1e` | `#ffa8a8` | inline links |
 | `--accent` | `#c81e1e` | `#ff6b6b` | primary action fill |
 | `--accent-hover` | `#a31717` | `#ffa8a8` | hover/pressed fill |
@@ -119,10 +122,14 @@ Both families are variable (weights 100–900) and shipped as `woff2` with
 
 ## 5. Spacing, radius, elevation, motion
 
-- **Spacing** — a 4 px scale: `--space-0` … `--space-14` (`0`, `2`, `4`, `8`, `12`,
-  `16`, `20`, `24`, `32`, `40`, `48`, `64`, `80` px). Layout uses
-  `--space-8`/`--space-12` between sections and `--space-3`/`--space-4` inside
-  controls.
+- **Spacing** — a compact remapped scale: `--space-0` … `--space-14` (`0`, `2`, `4`,
+  `8`, `12`, `14`, `16`, `20`, `24`, `32`, `40`, `48`, `64`, `80`, `96` px).
+  Layout uses `--space-8`/`--space-12` between sections and
+  `--space-3`/`--space-4` inside controls. Because Tailwind utilities resolve to
+  these values, `p-4` is 12 px (not 16), `h-5` is 14 px (not 20) and `w-11` is
+  48 px (not 44). When a control needs a standard pixel size (switch tracks,
+  knobs, touch targets), write the explicit value — do not assume the default
+  Tailwind number.
 - **Radius** — deliberately varied rather than one value everywhere:
   `--radius-xs 6`, `--radius-sm 10`, `--radius-md 14`, `--radius-lg 20`,
   `--radius-xl 28`, `--radius-2xl 36`, `--radius-pill 999`. Compact rows use `sm`,

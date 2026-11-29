@@ -107,3 +107,46 @@ scripts), never logged, and never included in the release manifest. `SESSION_SEC
 rotation invalidates all sessions and pending OTPs; rotating the MinIO keys
 requires restarting the app and the MinIO-dependent checks. Kavenegar and VAPID
 rotation is documented in the runbook.
+
+## Development login and sample data (Phase 10)
+
+These variables exist only for local development and are **server-only**.
+
+| Variable | Default | Behavior |
+|---|---|---|
+| `DEV_AUTH_MOCK` | `false` | Explicit opt-in to the fixed local OTP. Must be `true` for `DEV_OTP_CODE` to be accepted. |
+| `DEV_OTP_CODE` | unset | Exactly six digits. Used as the OTP challenge code when all development conditions hold. |
+| `DEV_MOCK_DATA` | `false` | Shows the development-data badge and is set by `pnpm dev:mock`; the sample rows live in the local database. |
+| `DEV_DEMO_PHONE` | unset | Optional number shown by the login hint. `pnpm dev:mock` uses the seeded organizer, `09120000001`. |
+
+The bypass is enabled only when **all** of the following are true:
+
+1. `NODE_ENV=development`;
+2. `DEV_AUTH_MOCK=true`;
+3. `SMS_PROVIDER=mock`;
+4. `DEV_OTP_CODE` is a six-digit string.
+
+When enabled, `requestOtp` stores the configured code in the same hashed,
+expiring, single-use challenge row as a random code. Verification still goes
+through `verifyOtp`, rate limits, expiry, attempt budgets and session issuance.
+There is no alternate login endpoint and no client-side authorization decision.
+
+`GET /api/dev/status` returns the hint (including the code) only in development
+and with the bypass active; it returns `404` in every other environment. The code
+is **not** in `runtimeConfig.public`, `.output` client bundles, logs or the
+production environment template.
+
+Production fails at boot if `DEV_AUTH_MOCK`, `DEV_OTP_CODE` or `DEV_MOCK_DATA`
+is set, even if a local `.env` was copied by mistake. Unit and integration tests
+cover that rejection and the development flow.
+
+### Sample data
+
+`pnpm dev:mock` applies migrations and runs the idempotent `scripts/seed-dev.mjs`
+against the **local** `DATABASE_URL`, then starts Nuxt. It creates sample events,
+communities, profiles and posts with realistic Persian copy. It refuses to run
+with `NODE_ENV=production`, uses insert-by-slug semantics so existing records are
+not overwritten, and never runs inside the application request path. There is no
+fake API: pages read the same endpoints and database as always. To return to a
+clean database, point `DATABASE_URL` at a disposable local database; do not run
+destructive SQL against a shared database.

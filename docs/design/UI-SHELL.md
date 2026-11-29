@@ -44,32 +44,35 @@ no user data, and the page says so in visible copy. Auth is a later phase.
 **Public (`app/layouts/default.vue`)**
 
 - Skip link → `#main-content`; `<main>` is the single content landmark.
-- Sticky, translucent header: wordmark (the supplied brand mark, `UiAppMark`),
-  desktop pill search
-  that submits to `/discover?q=…`, five destinations with an active underline,
-  language switcher, theme toggle, shell-preview link, and a mobile disclosure with
-  its own search field.
-- Floating bottom island (`AppBottomNav`), the selected Concept 4: a white rounded
-  container (`max-w-[26rem]`) floating 14 px above `env(safe-area-inset-bottom)`
+- Sticky, translucent header: wordmark, a development-data badge when
+  `DEV_MOCK_DATA` is on (icon-only below 380 px, label above), pill search that
+  submits to `/discover?q=…`, three primary destinations with an active underline
+  from `lg`, and the account shortcut from `xl`. Below `xl` the menu button opens a
+  side drawer with search, every primary and secondary destination, the account
+  link, language and theme; at `lg` the header primary nav and the drawer coexist
+  because the drawer is the only route to account/organizer at that width.
+- Floating bottom island (`AppBottomNav`), the selected Concept 4: a raised rounded
+  container (`max-w-[27rem]`) floating 14 px above `env(safe-area-inset-bottom)`
   with **five** destinations in reading order — my events, communities, **home**,
   calendar, discover. Home is a raised `#ff3030` rounded-square tile that breaks the
-  bar's top edge, carries white Tabler `home`, and has two decorative red strokes
+  bar's top edge, carries a white Tabler `home`, and has two decorative red strokes
   off its top-right (`aria-hidden`, `pointer-events-none`). Every tab is a ≥56 px
-  cell with an icon over a label; the active one gets a soft brand pill, a bolder
-  label and `aria-current="page"`. Hidden from `md` up, where the header nav takes
-  over; the two are never visible at once. `--layout-bottom-offset` (bar + gap +
-  the raised tile + safe area) is the single value pages use for bottom clearance.
-- Footer: brand, tagline, the honest scope note, two link groups.
+  cell with an icon over a label; the active one gets a soft brand pill and
+  `aria-current="page"` (home uses an exact path match because `/fa` prefixes every
+  route). Below `lg` only; `--layout-bottom-offset` (bar + gap + safe area + 2 rem)
+  is the single value pages use for bottom clearance.
+- Footer: brand, tagline, the honest scope note, two link groups. Hidden below
+  `lg`, where the bottom island is the navigation.
 - One toast region (`AppToaster`), polite live region.
 
 **Authenticated (`app/layouts/app.vue`)**
 
-- Compact top bar (wordmark, “Preview” badge, language, theme, back to site, avatar).
-- Desktop sidebar with the two account sections; below `lg` the same floating
-  island carries them plus “back to site”, so the account shell does not introduce a
-  second navigation pattern.
-- An informational alert states that this is a shell preview and that nothing is
-  read or stored. `noindex` on both app pages.
+- The **same** public header, footer and floating island; account pages add a
+  desktop sidebar with overview, notifications and preferences. There is no
+  route-specific mobile bar, so the island's geometry and active state do not change
+  when moving between public and account pages.
+- The sidebar is sticky from `lg`; below `lg` the island's “My events” destination
+  marks `/app` and its preferences child as current.
 
 ## 3. Component library
 
@@ -158,7 +161,7 @@ region) and `app/error.vue` (root boundary for 404 and 500, locale-aware,
 | `pnpm tokens:check` | Tokens resolve in both themes; **21 colour pairs per theme** meet WCAG 2.2 AA; `--brand` is exactly `#ff3030` and the fill is the AA step; brand config matches the CSS; locale files have identical keys and placeholders; no copied Persian strings |
 | `pnpm test:unit` | Date/calendar logic: Nowruz boundary, Jalali leap years, month lengths, grid alignment, Persian digits, month rollover |
 | `pnpm test:integration` | Database and migration behaviour (unchanged by the redesign) |
-| `pnpm ui:check` | **76 assertions** over both locales and 12 routes: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary, `#ff3030` in the shipped CSS, responsive and **non-repeated** local imagery, server-rendered discovery results, layout variety, no emoji, no untranslated English on Persian pages, no utility class the shipped stylesheet fails to define, the floating five-slot island in the required order, the raised brand home tab, non-interactive decorative strokes, the shared SVG loader, and the served brand mark |
+| `pnpm ui:check` | **143 assertions** over both locales and 12 routes: status codes, server-rendered `lang`/`dir`, one `h1` + landmarks + skip link, no placeholder links, no unprefixed internal links, hreflang alternates, mobile menu, bottom nav, theme control, Jalali vs Gregorian output, 404 boundary, `#ff3030` in the shipped CSS, responsive and **non-repeated** local imagery, server-rendered discovery results, layout variety, no emoji, no untranslated English on Persian pages, no utility class the shipped stylesheet fails to define, the floating five-slot island in the required order, the raised brand home tab, non-interactive decorative strokes, the shared SVG loader, and the served brand mark |
 
 `pnpm ui:check` needs a running production build:
 

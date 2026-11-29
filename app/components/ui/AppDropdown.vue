@@ -89,7 +89,7 @@ function choose(id: string) {
     <button
       ref="trigger"
       type="button"
-      class="inline-flex h-10 items-center gap-2 rounded-sm border border-strong bg-raised px-3 text-sm font-medium text-ink hover:bg-sunken"
+      class="inline-flex h-11 items-center gap-2 rounded-md border border-strong bg-raised px-3 text-sm font-medium text-ink hover:bg-sunken"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-label="props.label"

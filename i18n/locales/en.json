@@ -85,7 +85,7 @@
     "closeMenu": "Close menu",
     "skipToContent": "Skip to main content",
     "home": "Home",
-    "yourEvents": "My gatherings",
+    "yourEvents": "My events",
     "organizer": "Organizer",
     "messages": "Messages"
   },
@@ -191,7 +191,7 @@
   "discover": {
     "title": "What is on tonight?",
     "lead": "Browse everything, or narrow it to your city and the things you actually care about.",
-    "searchPlaceholder": "Gathering, community, or neighbourhood",
+    "searchPlaceholder": "Search gatherings",
     "categoryLabel": "Category",
     "cityLabel": "City",
     "whenLabel": "When",
@@ -682,7 +682,13 @@
       "phone": "Enter a valid phone number.",
       "generic": "Something went wrong; please retry."
     },
-    "loginCta": "Sign in"
+    "loginCta": "Sign in",
+    "devTitle": "Development sign-in",
+    "devBody": "The fixed local code is enabled. This panel exists only in development and is absent in production.",
+    "devHint": "The code fills automatically after requesting it; no SMS is sent.",
+    "devDemoPhone": "Demo number: {phone}",
+    "devDataBadge": "Sample data",
+    "devDataTitle": "Development sample-data mode is active"
   },
   "organizer": {
     "title": "Organizer",

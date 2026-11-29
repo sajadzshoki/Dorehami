@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Public header. Search is a real form that submits to the discovery route (so it
-// works without JS and the URL is shareable), navigation is a pill "island", and
-// the mobile bar carries only what a thumb needs: brand, search, menu.
+// works without JS and the URL is shareable). On phones the primary navigation is
+// the shared floating island; the hamburger opens a side drawer rather than a
+// top-down panel, so the header never changes the page's vertical rhythm.
 import { primaryNav, secondaryNav } from '~/config/navigation'
 
 const { t } = useI18n()
@@ -10,45 +11,117 @@ const route = useRoute()
 
 const { authenticated } = useSession()
 const { unreadCount } = useUnreadCount()
+const { status: devStatus, load: loadDevStatus } = useDevStatus()
 
 const mobileOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
+const closeButton = ref<HTMLButtonElement | null>(null)
+const drawerPanel = ref<HTMLElement | null>(null)
 const query = ref('')
 
 const allNav = computed(() => [...primaryNav, ...secondaryNav])
 const isActive = (to: string) => route.path === localePath(to) || route.path.startsWith(`${localePath(to)}/`)
 
-function submitSearch() {
-  const value = query.value.trim()
-  navigateTo({ path: localePath('/discover'), query: value ? { q: value } : {} })
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+let previousBodyOverflow = ''
+let restoreFocusOnClose = false
+
+onMounted(() => {
+  if (import.meta.dev) void loadDevStatus()
+})
+
+function openMenu() {
+  restoreFocusOnClose = true
+  mobileOpen.value = true
+}
+
+function closeMenu(restore = true) {
+  restoreFocusOnClose = restore
   mobileOpen.value = false
 }
 
-// Close the mobile panel on navigation and return focus to its trigger.
+watch(mobileOpen, async (open) => {
+  if (!import.meta.client) return
+  if (open) {
+    previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    await nextTick()
+    closeButton.value?.focus()
+  } else {
+    document.body.style.overflow = previousBodyOverflow
+    if (restoreFocusOnClose) {
+      await nextTick()
+      menuButton.value?.focus()
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  if (import.meta.client) document.body.style.overflow = previousBodyOverflow
+})
+
+function submitSearch() {
+  const value = query.value.trim()
+  navigateTo({ path: localePath('/discover'), query: value ? { q: value } : {} })
+  closeMenu(false)
+}
+
+// Close on navigation. The destination page owns focus after it renders.
 watch(
   () => route.fullPath,
   () => {
-    if (!mobileOpen.value) return
-    mobileOpen.value = false
-    menuButton.value?.focus()
+    if (mobileOpen.value) closeMenu(false)
   },
 )
 
-function onEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && mobileOpen.value) {
-    mobileOpen.value = false
-    menuButton.value?.focus()
+function onDrawerKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMenu()
+    return
+  }
+  if (event.key !== 'Tab') return
+
+  const panel = drawerPanel.value
+  if (!panel) return
+  const focusable = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (element) => element.offsetParent !== null || element === document.activeElement,
+  )
+  if (focusable.length === 0) return
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (!first || !last) return
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
   }
 }
 </script>
 
 <template>
   <header class="sticky top-0 z-40 border-b border-subtle-line/80 bg-canvas/85 backdrop-blur-md">
-    <div class="page-container flex h-[var(--layout-header)] items-center gap-4">
-      <LayoutAppLogo />
+    <div class="page-container flex h-[var(--layout-header)] items-center gap-3 sm:gap-4">
+      <LayoutAppLogo class="shrink-0" />
+      <!-- Compact on phones: the full label plus the wordmark overflows a 320px
+           header. The icon keeps the dev-only marker visible without stealing the
+           space the menu button needs. -->
+      <span
+        v-if="devStatus.mockData"
+        class="inline-flex shrink-0 items-center rounded-pill bg-warning-soft px-1.5 py-0.5 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-warning min-[380px]:px-2"
+        :title="t('auth.devDataTitle')"
+      >
+        <UiAppIcon name="info" :size="12" class="min-[380px]:hidden" />
+        <span class="sr-only min-[380px]:not-sr-only">{{ t('auth.devDataBadge') }}</span>
+      </span>
 
       <!-- Desktop search: a pill field that submits to /discover. -->
-      <form class="ms-2 hidden max-w-md flex-1 lg:block" role="search" @submit.prevent="submitSearch">
+      <form class="ms-2 hidden max-w-sm flex-1 lg:block" role="search" @submit.prevent="submitSearch">
         <label for="header-search" class="sr-only">{{ t('common.search') }}</label>
         <div class="group relative">
           <UiAppIcon
@@ -60,7 +133,7 @@ function onEscape(event: KeyboardEvent) {
             id="header-search"
             v-model="query"
             type="search"
-            :placeholder="t('discover.searchPlaceholder')"
+            :placeholder="t('common.search')"
             class="h-11 w-full rounded-pill border border-subtle-line bg-raised ps-11 pe-24 text-sm text-ink placeholder:text-subtle focus:border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
           />
           <button
@@ -72,9 +145,12 @@ function onEscape(event: KeyboardEvent) {
         </div>
       </form>
 
-      <nav :aria-label="t('nav.label')" class="ms-auto hidden items-center gap-0.5 md:flex">
+      <!-- Desktop primary destinations. At 1024px the menu button opens the drawer for
+           account, organizer and language controls; at 1280px those move into the
+           header and the menu button disappears. -->
+      <nav :aria-label="t('nav.label')" class="ms-auto hidden items-center gap-0.5 lg:flex">
         <NuxtLink
-          v-for="item in allNav"
+          v-for="item in primaryNav"
           :key="item.to"
           :to="localePath(item.to)"
           :aria-current="isActive(item.to) ? 'page' : undefined"
@@ -90,20 +166,13 @@ function onEscape(event: KeyboardEvent) {
         </NuxtLink>
       </nav>
 
-      <!-- On a phone the bottom island owns primary navigation, so the header keeps
-           only brand and search (plus the account link, which the island does not
-           carry). Theme and language live in the island-adjacent disclosure panel
-           and on desktop. -->
-      <div class="flex items-center gap-1.5 max-md:ms-auto">
-        <!-- Wrappers, not classes on the components: a `hidden` passed alongside the
-             component's own `flex`/`grid` is a same-specificity conflict whose winner
-             depends on stylesheet order. -->
-        <div class="hidden md:block"><UiAppLocaleSwitcher /></div>
-        <div class="hidden md:block"><UiAppThemeToggle /></div>
+      <div class="flex items-center gap-1.5 max-lg:ms-auto">
+        <div class="hidden xl:block"><UiAppLocaleSwitcher /></div>
+        <div class="hidden xl:block"><UiAppThemeToggle /></div>
         <NuxtLink
           v-if="authenticated"
           :to="localePath('/notifications')"
-          class="relative grid size-11 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
+          class="relative grid size-11 shrink-0 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
           :aria-label="
             unreadCount > 0 ? t('notifications.openWithUnread', { count: unreadCount }) : t('notifications.open')
           "
@@ -118,40 +187,80 @@ function onEscape(event: KeyboardEvent) {
           </span>
         </NuxtLink>
 
-        <UiAppButton
-          :to="localePath('/app')"
-          variant="secondary"
-          size="sm"
-          icon="user"
-          class="hidden rounded-pill sm:inline-flex"
-        >
-          {{ t('app.account') }}
-        </UiAppButton>
+        <!-- Visibility lives on the wrapper: `AppButton` is `inline-flex`, and a
+             `hidden` utility on the button itself would compete with that base
+             display value. Shown on small tablets and from 1280px; phones and
+             1024px use the drawer, where the account link always exists. -->
+        <div class="hidden shrink-0 sm:block lg:hidden xl:block">
+          <UiAppButton :to="localePath('/app')" variant="secondary" size="sm" icon="user" class="rounded-pill">
+            {{ t('app.account') }}
+          </UiAppButton>
+        </div>
 
         <button
           ref="menuButton"
           type="button"
-          class="grid size-11 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken md:hidden"
+          class="grid size-11 shrink-0 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken xl:hidden"
           :aria-expanded="mobileOpen"
           aria-controls="mobile-menu"
+          aria-haspopup="dialog"
           :aria-label="mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')"
-          @click="mobileOpen = !mobileOpen"
-          @keydown="onEscape"
+          @click="mobileOpen ? closeMenu() : openMenu()"
         >
           <UiAppIcon :name="mobileOpen ? 'close' : 'menu'" :size="22" />
         </button>
       </div>
     </div>
+  </header>
 
-    <!-- Mobile disclosure: in-flow, so no focus is lost when it opens. -->
+  <Teleport to="body">
     <Transition
-      enter-active-class="transition duration-[var(--duration-base)] ease-[var(--ease-standard)]"
-      enter-from-class="opacity-0 -translate-y-2"
-      leave-active-class="transition duration-[var(--duration-fast)] ease-[var(--ease-exit)]"
+      enter-active-class="transition-opacity duration-[var(--duration-base)] ease-[var(--ease-standard)]"
+      enter-from-class="opacity-0"
+      leave-active-class="transition-opacity duration-[var(--duration-fast)]"
       leave-to-class="opacity-0"
     >
-      <div v-if="mobileOpen" id="mobile-menu" class="border-t border-subtle-line bg-raised md:hidden">
-        <div class="page-container flex flex-col gap-1 py-4">
+      <div
+        v-if="mobileOpen"
+        class="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-[2px] xl:hidden"
+        aria-hidden="true"
+        @click="closeMenu()"
+      />
+    </Transition>
+
+    <Transition
+      enter-active-class="transition-transform duration-[var(--duration-base)] ease-[var(--ease-standard)]"
+      enter-from-class="-translate-x-full rtl:translate-x-full"
+      leave-active-class="transition-transform duration-[var(--duration-fast)] ease-[var(--ease-exit)]"
+      leave-to-class="-translate-x-full rtl:translate-x-full"
+    >
+      <aside
+        v-if="mobileOpen"
+        id="mobile-menu"
+        ref="drawerPanel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mobile-menu-title"
+        class="fixed inset-y-0 start-0 z-50 flex w-[min(21rem,86vw)] max-w-sm flex-col overflow-y-auto border-e border-subtle-line bg-raised shadow-3 xl:hidden"
+        @keydown="onDrawerKeydown"
+      >
+        <div
+          class="flex items-center justify-between gap-3 border-b border-subtle-line px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]"
+        >
+          <h2 id="mobile-menu-title" class="sr-only">{{ t('nav.menu') }}</h2>
+          <LayoutAppLogo size="sm" />
+          <button
+            ref="closeButton"
+            type="button"
+            class="grid size-11 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
+            :aria-label="t('nav.closeMenu')"
+            @click="closeMenu()"
+          >
+            <UiAppIcon name="close" :size="22" />
+          </button>
+        </div>
+
+        <div class="flex flex-1 flex-col gap-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <form role="search" class="mb-2" @submit.prevent="submitSearch">
             <label for="mobile-search" class="sr-only">{{ t('common.search') }}</label>
             <div class="relative">
@@ -164,8 +273,8 @@ function onEscape(event: KeyboardEvent) {
                 id="mobile-search"
                 v-model="query"
                 type="search"
-                :placeholder="t('discover.searchPlaceholder')"
-                class="h-12 w-full rounded-pill border border-subtle-line bg-canvas ps-11 pe-4 text-sm text-ink placeholder:text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+                :placeholder="t('common.search')"
+                class="h-12 w-full rounded-pill border border-subtle-line bg-canvas ps-11 pe-4 text-base text-ink placeholder:text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
               />
             </div>
           </form>
@@ -175,7 +284,7 @@ function onEscape(event: KeyboardEvent) {
             :key="item.to"
             :to="localePath(item.to)"
             :aria-current="isActive(item.to) ? 'page' : undefined"
-            class="flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium"
+            class="flex min-h-12 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium"
             :class="isActive(item.to) ? 'bg-brand-soft text-brand-strong' : 'text-ink hover:bg-sunken'"
           >
             <UiAppIcon :name="item.icon" :size="20" />
@@ -184,23 +293,19 @@ function onEscape(event: KeyboardEvent) {
 
           <NuxtLink
             :to="localePath('/app')"
-            class="mt-2 flex items-center gap-3 rounded-pill border border-subtle-line px-4 py-3 text-sm font-medium text-ink hover:bg-sunken"
+            class="mt-2 flex min-h-12 items-center gap-3 rounded-pill border border-subtle-line px-4 py-3 text-sm font-medium text-ink hover:bg-sunken"
           >
             <UiAppIcon name="user" :size="20" />
             {{ t('app.account') }}
           </NuxtLink>
 
-          <!-- On a phone the island owns navigation, so the disclosure carries the
-               two controls the island does not: appearance and language. -->
-          <div
-            class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-subtle-line pt-3 md:hidden"
-          >
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-subtle-line pt-3">
             <span class="text-xs font-medium text-subtle">{{ t('common.language') }}</span>
             <UiAppLocaleSwitcher />
             <UiAppThemeToggle />
           </div>
         </div>
-      </div>
+      </aside>
     </Transition>
-  </header>
+  </Teleport>
 </template>

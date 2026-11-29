@@ -294,7 +294,7 @@ function dateLabel(value: string): string {
         class="grid size-full place-items-center text-5xl font-black text-brand-strong/60"
         aria-hidden="true"
       >
-        {{ community.name.slice(0, 2) }}
+        {{ community.name.trim().charAt(0) }}
       </span>
     </section>
 

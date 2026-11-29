@@ -63,6 +63,24 @@ const envSchema = z
     SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     SESSION_ABSOLUTE_DAYS: z.coerce.number().int().min(1).max(365).default(90),
 
+    // ---- development-only seams (Phase 10) --------------------------------
+    /**
+     * Explicit opt-in for the local OTP bypass. It is only honoured when the
+     * process is in `development`, the SMS provider is the mock adapter, and a
+     * `DEV_OTP_CODE` is set. Production refuses to boot with any of these set.
+     *
+     * `DEV_MOCK_DATA` only exposes the development-data hint and is consumed by
+     * `pnpm dev:mock`; it never changes production API behaviour.
+     */
+    DEV_AUTH_MOCK: booleanish.default('false'),
+    DEV_OTP_CODE: z
+      .string()
+      .regex(/^\d{6}$/, 'must be exactly six digits')
+      .optional(),
+    DEV_MOCK_DATA: booleanish.default('false'),
+    /** Optional local number to prefill in the development hint (not a secret). */
+    DEV_DEMO_PHONE: z.string().min(6).max(32).optional(),
+
     // ---- media (Phase 5, ADR-0011) -----------------------------------------
     /**
      * `minio` is the production adapter; `memory` exists only so unit/integration
@@ -170,6 +188,50 @@ const envSchema = z
           message: 'must not exceed SESSION_ABSOLUTE_DAYS',
         })
       }
+      // A production process must never carry a development bypass, even if a
+      // deploy template accidentally copies a local `.env`.
+      for (const key of ['DEV_AUTH_MOCK', 'DEV_OTP_CODE', 'DEV_MOCK_DATA'] as const) {
+        const enabled = key === 'DEV_OTP_CODE' ? Boolean(value[key]) : value[key] === 'true'
+        if (enabled) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is not allowed in production',
+          })
+        }
+      }
+    }
+
+    // Development-only seams are explicit and fail closed elsewhere.
+    const devAuthMock = value.DEV_AUTH_MOCK === 'true'
+    const devMockData = value.DEV_MOCK_DATA === 'true'
+    if ((devAuthMock || devMockData) && value.NODE_ENV !== 'development') {
+      ctx.addIssue({
+        code: 'custom',
+        path: [devAuthMock ? 'DEV_AUTH_MOCK' : 'DEV_MOCK_DATA'],
+        message: 'is only allowed when NODE_ENV=development',
+      })
+    }
+    if (devAuthMock && !value.DEV_OTP_CODE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_OTP_CODE'],
+        message: 'is required when DEV_AUTH_MOCK=true',
+      })
+    }
+    if (value.DEV_OTP_CODE && !devAuthMock) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_AUTH_MOCK'],
+        message: 'must be true when DEV_OTP_CODE is set',
+      })
+    }
+    if (devAuthMock && value.SMS_PROVIDER !== 'mock') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_PROVIDER'],
+        message: 'must be mock when DEV_AUTH_MOCK=true',
+      })
     }
     // Push is optional, but half a VAPID configuration is never valid.
     if (Boolean(value.VAPID_PUBLIC_KEY) !== Boolean(value.VAPID_PRIVATE_KEY)) {
@@ -209,6 +271,12 @@ export type AppConfig = Readonly<{
   rateLimitWindowSeconds: number
   sessionIdleDays: number
   sessionAbsoluteDays: number
+  devAuthMock: boolean
+  devOtpCode: string | undefined
+  /** True only in development + explicit flag + mock SMS + a configured code. */
+  devOtpEnabled: boolean
+  devMockData: boolean
+  devDemoPhone: string | undefined
   mediaDriver: 'minio' | 'memory'
   minioEndpoint: string | undefined
   minioPort: number
@@ -279,6 +347,15 @@ export function parseConfig(source: Record<string, string | undefined>): AppConf
     rateLimitWindowSeconds: parsed.RATE_LIMIT_WINDOW_SECONDS,
     sessionIdleDays: parsed.SESSION_IDLE_DAYS,
     sessionAbsoluteDays: parsed.SESSION_ABSOLUTE_DAYS,
+    devAuthMock: parsed.DEV_AUTH_MOCK === 'true',
+    devOtpCode: parsed.DEV_OTP_CODE,
+    devOtpEnabled:
+      parsed.NODE_ENV === 'development' &&
+      parsed.DEV_AUTH_MOCK === 'true' &&
+      parsed.SMS_PROVIDER === 'mock' &&
+      Boolean(parsed.DEV_OTP_CODE),
+    devMockData: parsed.NODE_ENV === 'development' && parsed.DEV_MOCK_DATA === 'true',
+    devDemoPhone: parsed.DEV_DEMO_PHONE,
     mediaDriver: parsed.MEDIA_DRIVER ?? (parsed.NODE_ENV === 'production' ? 'minio' : 'memory'),
     minioEndpoint: parsed.MINIO_ENDPOINT,
     minioPort: parsed.MINIO_PORT,

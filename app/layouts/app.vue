@@ -1,16 +1,24 @@
 <script setup lang="ts">
-// Authenticated application shell: sidebar, top bar and mobile tabs around the
-// personal pages. Authentication is enforced by those pages (they ask the session
-// endpoint and show a sign-in state), while the chrome stays usable either way.
+// Authenticated application shell.
+//
+// The public header, footer and mobile island are the SAME components used by
+// every public route. Account pages add a desktop sidebar; they do not swap in a
+// second navigation pattern. That is what keeps the bottom bar's dimensions and
+// active-state geometry stable while moving between /app, /notifications and the
+// public pages.
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { name } = useBrand()
-const { user } = useSession()
 
 const sections = computed(() => [
   { id: 'overview', label: t('app.overview'), to: localePath('/app'), icon: 'discover' as const },
-  { id: 'notifications', label: t('notifications.nav'), to: localePath('/notifications'), icon: 'bell' as const },
+  {
+    id: 'notifications',
+    label: t('notifications.nav'),
+    to: localePath('/notifications'),
+    icon: 'bell' as const,
+  },
   { id: 'preferences', label: t('app.preferences'), to: localePath('/app/preferences'), icon: 'settings' as const },
 ])
 
@@ -21,100 +29,49 @@ const isActive = (to: string) => route.path === to
   <div class="flex min-h-dvh flex-col bg-canvas">
     <a
       href="#app-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-2"
+      class="sr-only start-4 focus:not-sr-only focus:fixed focus:top-4 focus:z-50 focus:rounded-sm focus:bg-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-2"
     >
       {{ t('nav.skipToContent') }}
     </a>
 
-    <header class="border-b border-subtle-line bg-raised">
-      <div class="page-container flex h-[var(--layout-header)] items-center gap-3">
-        <LayoutAppLogo size="sm" />
-        <div class="ms-auto flex items-center gap-1.5">
-          <UiAppLocaleSwitcher class="hidden sm:flex" />
-          <UiAppThemeToggle />
-          <NuxtLink
-            :to="localePath('/')"
-            class="ms-1 hidden h-10 items-center gap-2 rounded-sm px-3 text-sm font-medium text-muted hover:bg-sunken hover:text-ink sm:inline-flex"
-          >
-            <UiAppIcon :name="$i18n.locale === 'fa' ? 'arrow-right' : 'arrow-left'" :size="16" />
-            {{ t('app.backToSite') }}
-          </NuxtLink>
-          <UiAppAvatar :name="user?.displayName || name" size="sm" class="ms-1" />
-        </div>
-      </div>
-    </header>
-
+    <LayoutAppHeader />
     <LayoutOfflineBanner />
 
-    <div class="page-container flex-1 py-6 pb-[var(--layout-bottom-offset)] lg:py-8 lg:pb-8">
-      <div class="grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <!-- Desktop navigation. Hidden below lg, where the bottom tabs take over. -->
+    <div class="page-container flex-1 py-6 pb-[var(--layout-bottom-offset)] sm:py-8 lg:pb-8">
+      <div class="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <!-- Desktop account navigation. Below lg the shared island is the only
+             navigation; there is no route-specific mobile bar. -->
         <nav :aria-label="t('app.shellLabel')" class="hidden lg:block">
-          <p class="px-3 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
-            {{ name }} · {{ t('app.shellLabel') }}
-          </p>
-          <ul class="mt-3 flex flex-col gap-1">
-            <li v-for="section in sections" :key="section.id">
-              <NuxtLink
-                :to="section.to"
-                :aria-current="isActive(section.to) ? 'page' : undefined"
-                class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold"
-                :class="
-                  isActive(section.to) ? 'bg-accent-soft text-brand' : 'text-muted hover:bg-sunken hover:text-ink'
-                "
-              >
-                <UiAppIcon :name="section.icon" :size="18" />
-                {{ section.label }}
-              </NuxtLink>
-            </li>
-          </ul>
+          <div class="lg:sticky lg:top-[calc(var(--layout-header)+1rem)]">
+            <p class="px-3 text-2xs font-bold uppercase tracking-[var(--tracking-wide)] text-subtle">
+              {{ name }} · {{ t('app.shellLabel') }}
+            </p>
+            <ul class="mt-3 flex flex-col gap-1">
+              <li v-for="section in sections" :key="section.id">
+                <NuxtLink
+                  :to="section.to"
+                  :aria-current="isActive(section.to) ? 'page' : undefined"
+                  class="flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold"
+                  :class="
+                    isActive(section.to) ? 'bg-accent-soft text-brand' : 'text-muted hover:bg-sunken hover:text-ink'
+                  "
+                >
+                  <UiAppIcon :name="section.icon" :size="18" />
+                  {{ section.label }}
+                </NuxtLink>
+              </li>
+            </ul>
+          </div>
         </nav>
 
-        <main id="app-content" tabindex="-1">
+        <main id="app-content" tabindex="-1" class="min-w-0">
           <slot />
         </main>
       </div>
     </div>
 
-    <!-- Mobile navigation for this shell. It is the same floating island as the
-         public bar, not a second pattern: the account sections are its destinations. -->
-    <nav
-      :aria-label="t('app.shellLabel')"
-      class="fixed inset-x-0 bottom-[var(--layout-bottom-offset)] z-40 px-3 lg:hidden"
-    >
-      <div
-        class="mx-auto flex h-[var(--layout-bottom-nav)] w-full max-w-[26rem] items-stretch rounded-[calc(var(--radius-pill)+2px)] border border-subtle-line bg-raised shadow-2"
-      >
-        <ul class="grid flex-1 grid-cols-4 items-center">
-          <li v-for="section in sections" :key="section.id">
-            <NuxtLink
-              :to="section.to"
-              :aria-current="isActive(section.to) ? 'page' : undefined"
-              class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.6rem] font-semibold"
-              :class="isActive(section.to) ? 'text-ink' : 'text-muted'"
-            >
-              <span
-                class="grid h-6 w-8 place-items-center rounded-pill transition-colors"
-                :class="isActive(section.to) ? 'bg-brand-soft text-brand-strong' : ''"
-              >
-                <UiAppIcon :name="section.icon" :size="20" :stroke="isActive(section.to) ? 2 : 1.7" />
-              </span>
-              {{ section.label }}
-            </NuxtLink>
-          </li>
-          <li>
-            <NuxtLink
-              :to="localePath('/')"
-              class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.6rem] font-semibold text-muted"
-            >
-              <span class="grid h-6 w-8 place-items-center"><UiAppIcon name="globe" :size="20" :stroke="1.7" /></span>
-              {{ t('app.backToSite') }}
-            </NuxtLink>
-          </li>
-        </ul>
-      </div>
-    </nav>
-
+    <LayoutAppFooter />
+    <LayoutAppBottomNav />
     <UiAppToaster />
   </div>
 </template>

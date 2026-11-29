@@ -94,7 +94,7 @@ async function startFirst() {
             <span class="truncate text-sm font-bold text-ink">{{
               conversation.other.displayName || t('community.deletedUser')
             }}</span>
-            <span v-if="conversation.unreadCount" class="rounded-pill bg-brand px-1.5 text-2xs font-bold text-white">{{
+            <span v-if="conversation.unreadCount" class="rounded-pill bg-brand px-1.5 text-2xs font-bold text-brand-on">{{
               conversation.unreadCount
             }}</span>
           </div>
@@ -115,7 +115,7 @@ async function startFirst() {
                 v-for="message in thread"
                 :key="message.id"
                 class="max-w-[80%] rounded-lg px-3 py-2 text-sm"
-                :class="message.senderId === user?.id ? 'self-end bg-brand text-white' : 'bg-sunken text-ink'"
+                :class="message.senderId === user?.id ? 'self-end bg-brand text-brand-on' : 'bg-sunken text-ink'"
               >
                 <p class="whitespace-pre-wrap">{{ message.body }}</p>
                 <p class="mt-1 text-2xs opacity-70">{{ time(message.createdAt) }}</p>

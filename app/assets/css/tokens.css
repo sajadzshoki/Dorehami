@@ -135,7 +135,7 @@
   --layout-max: 1240px;
   --layout-gutter: clamp(1rem, 4vw, 2.5rem);
   --layout-header: 72px;
-  --layout-bottom-nav: 64px;
+  --layout-bottom-nav: 68px;
   /* Gap between the floating bottom island and the safe-area edge. */
   --layout-float: 14px;
   /* Bottom island as one value — the bar, the gap, the raised home button that
@@ -173,6 +173,14 @@
   --text-subtle: var(--palette-neutral-500);
   --text-inverse: var(--palette-neutral-50);
   --text-on-inverse-muted: #c3cad5;
+  /* Text over photography and the neutral chip scrim do NOT flip with the theme:
+     a photo is dark in both modes, so `text-on-inverse` (which flips) would become
+     dark text on a dark image. These two stay constant in `.dark`. */
+  --text-on-photo: var(--palette-neutral-50);
+  --surface-photo-scrim: var(--palette-neutral-900);
+  /* Switch knobs stay light in both themes; `bg-raised` would disappear into the
+     dark off-track. */
+  --surface-switch-knob: var(--palette-white);
   --text-link: var(--palette-brand-700);
   --text-on-accent: var(--palette-white);
 

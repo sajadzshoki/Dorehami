@@ -50,7 +50,7 @@ const variants: Record<Variant, string> = {
   primary: 'bg-accent text-on-accent hover:bg-accent-hover active:scale-[0.985] shadow-1',
   secondary: 'bg-raised text-ink ring-1 ring-subtle-line hover:bg-sunken hover:ring-strong active:scale-[0.985]',
   ghost: 'bg-transparent text-ink hover:bg-sunken active:scale-[0.985]',
-  danger: 'bg-danger text-white hover:opacity-90 active:scale-[0.985]',
+  danger: 'bg-danger text-brand-on hover:opacity-90 active:scale-[0.985]',
 }
 
 const sizes: Record<Size, string> = {

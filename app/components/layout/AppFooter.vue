@@ -8,7 +8,7 @@ const year = new Date().getFullYear()
 </script>
 
 <template>
-  <footer class="mt-16 border-t border-subtle-line bg-raised">
+  <footer data-mobile-footer="hidden" class="mt-16 hidden border-t border-subtle-line bg-raised lg:block">
     <div class="page-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
       <div class="sm:col-span-2">
         <LayoutAppLogo />

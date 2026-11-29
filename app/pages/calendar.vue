@@ -157,9 +157,9 @@ const selectedLabel = computed(() => {
       </div>
     </section>
 
-    <div class="page-container mt-6 grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+    <div class="page-container mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
       <!-- ---------------------------------------------------------- grid -->
-      <section class="rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70 sm:p-5" :aria-label="t('calendar.title')">
+      <section class="min-w-0 rounded-xl bg-raised p-3 ring-1 ring-subtle-line/70 sm:p-5" :aria-label="t('calendar.title')">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1">
             <button
@@ -213,7 +213,7 @@ const selectedLabel = computed(() => {
                 <template v-if="cell.inMonth">
                   <button
                     type="button"
-                    class="group relative flex h-14 w-full flex-col items-center justify-center gap-1 rounded-md text-sm transition-colors sm:h-[4.5rem]"
+                    class="group relative flex h-12 w-full flex-col items-center justify-center gap-1 rounded-md text-xs transition-colors sm:h-[4.5rem] sm:text-sm"
                     :class="[
                       selectedIso === cell.iso
                         ? 'bg-ink text-canvas'
@@ -237,7 +237,7 @@ const selectedLabel = computed(() => {
                     <span v-else class="h-1.5 opacity-0" aria-hidden="true" />
                   </button>
                 </template>
-                <div v-else class="flex h-14 items-center justify-center text-sm text-subtle/40 sm:h-[4.5rem]">
+                <div v-else class="flex h-12 items-center justify-center text-xs text-subtle/40 sm:h-[4.5rem] sm:text-sm">
                   {{ formatNumber(cell.day, activeLocale) }}
                 </div>
               </td>

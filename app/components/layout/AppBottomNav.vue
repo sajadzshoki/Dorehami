@@ -48,46 +48,44 @@ const right: Tab[] = [
 // `start-1/2` pins the home tab to the middle in reading order; the negative
 // translate then splits both ways (`translate-x` flips sign under RTL).
 const homeTo = computed(() => localePath('/'))
-const homeActive = computed(() => isActive('/'))
+// Home is the only exact-match tab: `/fa` is a prefix of every Persian route, so
+// reusing the prefix test here would mark Home as the current page everywhere.
+const homeActive = computed(() => route.path.replace(/\/+$/, '') === homeTo.value.replace(/\/+$/, ''))
 </script>
 
 <template>
-  <nav :aria-label="t('nav.label')" class="nav-island fixed inset-x-0 z-40 px-3 md:hidden">
+  <nav :aria-label="t('nav.label')" data-bottom-nav="concept-4" class="nav-island fixed inset-x-0 z-40 px-4 lg:hidden">
     <div
-      class="relative mx-auto flex h-[var(--layout-bottom-nav)] w-full max-w-[26rem] items-stretch rounded-[calc(var(--radius-pill)+2px)] border border-subtle-line bg-raised shadow-2"
+      class="relative mx-auto flex h-[var(--layout-bottom-nav)] w-full max-w-[27rem] items-stretch rounded-[calc(var(--radius-pill)+2px)] border border-subtle-line/90 bg-raised shadow-2"
     >
       <!-- The raised home tab. It overlaps the bar's top edge, so it is rendered
            before the strip and given a higher stacking order. -->
       <NuxtLink
         :to="homeTo"
         :aria-current="homeActive ? 'page' : undefined"
-        class="group absolute start-1/2 top-0 z-10 flex -translate-y-[calc(50%+2px)] flex-col items-center gap-1 -translate-x-1/2 rtl:translate-x-1/2"
+        data-nav-item="nav.home"
+        class="group absolute start-1/2 top-0 z-10 flex -translate-y-[calc(50%+2px)] -translate-x-1/2 items-center rtl:translate-x-1/2"
         :aria-label="t('nav.home')"
       >
         <span class="relative block">
-          <!-- Decorative strokes: two short bars off the top-right of the tile. -->
+          <!-- Decorative strokes: two short bars at the tile's physical
+               top-right, as in the reference. They are decoration only. -->
           <svg
-            class="decorative pointer-events-none absolute -end-1 -top-2 h-4 w-4 text-brand transition-transform duration-300 ease-[var(--ease-spring)] group-hover:-rotate-6 motion-reduce:transform-none"
-            viewBox="0 0 16 16"
+            class="decorative pointer-events-none absolute -right-[1.75rem] top-3 h-8 w-8 text-brand transition-transform duration-300 ease-[var(--ease-spring)] group-hover:-rotate-6 motion-reduce:transform-none"
+            viewBox="0 0 24 24"
             fill="none"
             aria-hidden="true"
             focusable="false"
           >
-            <path d="M4 8.5 6.2 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-            <path d="M8.6 3.2 9.9 0.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M3 21 13 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            <path d="M16 6 21 1" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
           </svg>
 
           <span
-            class="grid size-[3.25rem] place-items-center rounded-[1.1rem] bg-brand text-brand-on shadow-[0_6px_14px_rgb(var(--shadow-color)/0.22)] transition-transform duration-200 ease-[var(--ease-spring)] group-hover:-translate-y-1 group-active:scale-95 motion-reduce:transform-none"
+            class="relative grid size-16 place-items-center rounded-[var(--radius-lg)] bg-brand text-brand-on shadow-[var(--shadow-brand)] transition-transform duration-200 ease-[var(--ease-spring)] group-hover:-translate-y-0.5 group-active:scale-95 motion-reduce:transform-none"
           >
-            <UiAppIcon name="home" :size="25" :stroke="1.9" />
+            <UiAppIcon name="home" :size="27" :stroke="2" />
           </span>
-        </span>
-        <span
-          class="text-[0.6rem] leading-none"
-          :class="homeActive ? 'font-extrabold text-brand-strong' : 'font-semibold text-muted'"
-        >
-          {{ t('nav.home') }}
         </span>
       </NuxtLink>
 
@@ -97,6 +95,7 @@ const homeActive = computed(() => isActive('/'))
             :to="localePath(tab.to)"
             :aria-current="isActive(tab.to) ? 'page' : undefined"
             class="nav-tab"
+            :data-nav-item="tab.labelKey"
             :class="isActive(tab.to) ? 'nav-tab-active' : ''"
           >
             <span class="nav-icon" :class="isActive(tab.to) ? 'bg-brand-soft text-brand-strong' : ''">
@@ -115,6 +114,7 @@ const homeActive = computed(() => isActive('/'))
             :to="localePath(tab.to)"
             :aria-current="isActive(tab.to) ? 'page' : undefined"
             class="nav-tab"
+            :data-nav-item="tab.labelKey"
             :class="isActive(tab.to) ? 'nav-tab-active' : ''"
           >
             <span class="nav-icon" :class="isActive(tab.to) ? 'bg-brand-soft text-brand-strong' : ''">
@@ -143,13 +143,13 @@ const homeActive = computed(() => isActive('/'))
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
-  min-block-size: 3.5rem;
-  padding-inline: 0.125rem;
+  min-block-size: 3.75rem;
+  padding-inline: 0;
   border-radius: var(--radius-md);
   color: var(--text-muted);
-  /* Longest label is «دورهمی‌های من»; at 320px a fixed 9.6px would truncate it, so
-     the size tracks the viewport between 8px and 9.6px instead. */
-  font-size: clamp(0.5rem, 2.55vw, 0.6rem);
+  /* Longest label is «دورهمی‌های من»; the size tracks the viewport so it stays
+     legible at 320px without clipping the label. */
+  font-size: clamp(0.5625rem, 2.7vw, 0.6875rem);
   line-height: 1;
   font-weight: 600;
   text-align: center;
@@ -164,7 +164,8 @@ const homeActive = computed(() => isActive('/'))
 
 .nav-tab-active {
   color: var(--text-primary);
-  font-weight: 800;
+  /* Weight is deliberately unchanged: bolding on activation can reflow the
+     label and make the bar look like it moved. */
 }
 
 /* The soft pill behind the icon is the stable part of the active state: it does
@@ -183,6 +184,7 @@ const homeActive = computed(() => isActive('/'))
 .nav-label {
   max-inline-size: 100%;
   overflow: hidden;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

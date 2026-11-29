@@ -8,6 +8,11 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { authenticated, user, reload, signOut } = useSession()
+const { status: devStatus, load: loadDevStatus } = useDevStatus()
+
+onMounted(() => {
+  if (import.meta.dev) void loadDevStatus()
+})
 
 useSeoMeta({
   title: () => t('meta.login.title'),
@@ -46,6 +51,9 @@ async function requestCode() {
     })
     step.value = 'code'
     startCooldown(response.data.resendAfter)
+    // Development only: the server returned no code, but the fixed local code is
+    // public in development and saves a copy/paste. Production never reaches here.
+    if (devStatus.value.devOtpEnabled && devStatus.value.code) code.value = devStatus.value.code
   } catch (failure) {
     error.value = errorMessage(failure)
   } finally {
@@ -83,6 +91,10 @@ function errorMessage(failure: unknown): string {
     VALIDATION_FAILED: t('auth.errors.phone'),
   }
   return (known && messages[known]) || t('auth.errors.generic')
+}
+
+function useDemoPhone() {
+  if (devStatus.value.demoPhone) phone.value = devStatus.value.demoPhone
 }
 
 async function signOutHere() {
@@ -157,6 +169,30 @@ async function signOutHere() {
             </button>
           </div>
         </form>
+
+        <div
+          v-if="devStatus.devOtpEnabled"
+          class="mt-4 rounded-lg border border-dashed border-warning/40 bg-warning-soft p-3 text-warning"
+        >
+          <p class="text-2xs font-bold uppercase tracking-[var(--tracking-wide)]">
+            {{ t('auth.devTitle') }}
+          </p>
+          <p class="mt-1 text-xs leading-relaxed">{{ t('auth.devBody') }}</p>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <code class="rounded-sm bg-raised px-2 py-1 font-mono text-sm font-bold text-ink" dir="ltr">
+              {{ devStatus.code }}
+            </code>
+            <button
+              v-if="devStatus.demoPhone"
+              type="button"
+              class="rounded-pill border border-warning/40 px-2.5 py-1 text-2xs font-bold hover:bg-raised"
+              @click="useDemoPhone"
+            >
+              {{ t('auth.devDemoPhone', { phone: devStatus.demoPhone }) }}
+            </button>
+          </div>
+          <p class="mt-1.5 text-2xs opacity-80">{{ t('auth.devHint') }}</p>
+        </div>
 
         <p class="mt-4 text-2xs leading-relaxed text-subtle">{{ t('auth.privacyNote') }}</p>
       </section>
