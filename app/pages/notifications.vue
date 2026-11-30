@@ -164,7 +164,7 @@ function readOnOpen(item: NotificationItem) {
           >
             {{ option.label }}
             <span v-if="option.id === 'unread' && unread > 0" class="ms-1 text-2xs text-brand-strong">
-              ({{ unread }})
+              ({{ formatNumber(unread, locale) }})
             </span>
           </button>
         </div>

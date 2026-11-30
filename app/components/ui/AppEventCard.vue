@@ -65,7 +65,7 @@ const arrow = computed(() => (isRtl.value ? 'arrow-left' : 'arrow-right'))
         </span>
         <UiAppBadge v-if="full" tone="danger" dot>{{ t('ui.badge.full') }}</UiAppBadge>
         <UiAppBadge v-else-if="nearlyFull" tone="warning" dot>{{
-          t('event.spotsLeft', { count: spotsLeft })
+          t('event.spotsLeft', { count: formatNumber(spotsLeft, locale as 'fa' | 'en') })
         }}</UiAppBadge>
       </div>
       <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">

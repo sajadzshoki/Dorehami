@@ -5,7 +5,7 @@
 // top-down panel, so the header never changes the page's vertical rhythm.
 import { primaryNav, secondaryNav } from '~/config/navigation'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 
@@ -174,7 +174,9 @@ function onDrawerKeydown(event: KeyboardEvent) {
           :to="localePath('/notifications')"
           class="relative grid size-11 shrink-0 place-items-center rounded-pill text-ink transition-colors hover:bg-sunken"
           :aria-label="
-            unreadCount > 0 ? t('notifications.openWithUnread', { count: unreadCount }) : t('notifications.open')
+            unreadCount > 0
+              ? t('notifications.openWithUnread', { count: formatNumber(unreadCount, locale) })
+              : t('notifications.open')
           "
         >
           <UiAppIcon name="bell" :size="20" />
@@ -183,7 +185,7 @@ function onDrawerKeydown(event: KeyboardEvent) {
             class="absolute end-0.5 top-0.5 grid min-w-4 place-items-center rounded-pill bg-accent px-1 text-[0.6rem] font-bold leading-4 text-on-accent"
             aria-hidden="true"
           >
-            {{ unreadCount > 9 ? '9+' : unreadCount }}
+            {{ unreadCount > 9 ? (locale === 'fa' ? '۹+' : '9+') : formatNumber(unreadCount, locale) }}
           </span>
         </NuxtLink>
 

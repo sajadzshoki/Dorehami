@@ -471,14 +471,15 @@ function dateLabel(value: string): string {
                     @click="toggleReaction(post)"
                   >
                     {{ post.reactedByViewer ? t('community.unreact') : t('community.react') }} ·
-                    {{ post.reactionCount }}
+                    {{ formatNumber(post.reactionCount, locale as 'fa' | 'en') }}
                   </button>
                   <button
                     type="button"
                     class="rounded-pill px-3 py-1.5 text-xs font-semibold text-muted hover:bg-sunken"
                     @click="loadPost(post.id)"
                   >
-                    {{ t('community.comments') }} · {{ post.commentCount }}
+                    {{ t('community.comments') }} ·
+                    {{ formatNumber(post.commentCount, locale as 'fa' | 'en') }}
                   </button>
                   <template v-if="post.canModerate">
                     <button

@@ -102,7 +102,7 @@ async function startFirst() {
             <span
               v-if="conversation.unreadCount"
               class="rounded-pill bg-brand px-1.5 text-2xs font-bold text-brand-on"
-              >{{ conversation.unreadCount }}</span
+              >{{ formatNumber(conversation.unreadCount, locale) }}</span
             >
           </div>
           <p class="mt-1 line-clamp-1 text-2xs text-muted">

@@ -192,7 +192,10 @@ function statusTone(status: OrganizerEvent['status']) {
                   <span class="rounded-pill px-2 py-0.5 text-2xs font-bold" :class="statusTone(event.status)">
                     {{ statusLabel(event.status) }}
                   </span>
-                  <span class="text-2xs text-subtle">{{ t('organizer.capacity') }}: {{ event.capacityDefault }}</span>
+                  <span class="text-2xs text-subtle"
+                    >{{ t('organizer.capacity') }}:
+                    {{ formatNumber(event.capacityDefault, locale as 'fa' | 'en') }}</span
+                  >
                 </div>
                 <p class="mt-1 truncate text-base font-bold text-ink">{{ event.title }}</p>
                 <p class="text-xs text-muted">{{ nextLabel(event) }}</p>
